@@ -2,6 +2,7 @@
 var MGRobo = (function () {
   'use strict';
   var pronto = null, prova = '', caixa = null, pede = false, esperando = [];   // pede: a caixinha apareceu e espera o toque da pessoa
+  var MARQUE = { frase: 'Marque a caixinha "Confirme que é humano" e toque de novo.' };
   function carregar() {
     if (pronto) return pronto;
     pronto = new Promise(function (vai, falha) {
@@ -13,6 +14,7 @@ var MGRobo = (function () {
     });
     return pronto;
   }
+  function pediu() { pede = true; esperando.splice(0).forEach(function (f) { f.desiste(MARQUE); }); }   // quem tocou antes de ela aparecer é avisado na hora
   function chegou(p) { prova = p; pede = false; esperando.splice(0).forEach(function (f) { f(); }); }
   return {
     // Põe a caixinha neste lugar da tela. Quase sempre ela confere sozinha e nem aparece.
@@ -22,20 +24,21 @@ var MGRobo = (function () {
       prova = ''; caixa = null; pede = false;
       carregar().then(function (t) {
         if (!document.body.contains(onde)) return;
-        caixa = t.render(onde, { sitekey: MG_CONFIG.robo, language: 'pt-br', theme: 'light', size: 'flexible', appearance: 'interaction-only', callback: chegou, 'before-interactive-callback': function () { pede = true; },
+        caixa = t.render(onde, { sitekey: MG_CONFIG.robo, language: 'pt-br', theme: 'light', size: 'flexible', appearance: 'interaction-only', callback: chegou, 'before-interactive-callback': pediu,
           'expired-callback': function () { prova = ''; }, 'error-callback': function () { prova = ''; } });
       }).catch(function () {});
     },
     // Entrega a prova, que vale uma vez só. Se ela ainda não chegou, espera até 15 segundos.
     pegar: function () {
       if (!MG_CONFIG.robo) return Promise.resolve('');
-      if (!prova && pede) return Promise.reject({ frase: 'Marque a caixinha "Confirme que é humano" e toque de novo.' });
+      if (!prova && pede) return Promise.reject(MARQUE);
       return new Promise(function (vai, falha) {
         var relogio = setTimeout(function () { esperando = esperando.filter(function (f) { return f !== entrega; }); falha({ frase: 'Não deu para confirmar que você não é um robô. Confira a internet, recarregue a página e tente de novo.' }); }, 15000);
         function entrega() {
           clearTimeout(relogio); var p = prova; prova = ''; vai(p);
           if (caixa !== null && window.turnstile) window.turnstile.reset(caixa);   // deixa outra pronta para o reenvio
         }
+        entrega.desiste = function (x) { clearTimeout(relogio); falha(x); };
         if (prova) entrega(); else esperando.push(entrega);
       });
     }
