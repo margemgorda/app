@@ -356,4 +356,29 @@ input+.medidor{margin-top:14px}
 .rank>span{display:flex;justify-content:space-between;gap:10px;font-size:.92rem}
 .rank>small{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;font-size:.8rem;color:var(--suave)}
 .bloco .par b small{font-size:.76rem}
+
+.sem-topo{margin-top:0}
+.meses-t{margin:0 0 6px}
+.meses{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.meses button{display:flex;flex-direction:column;align-items:center;border:0;background:none;padding:6px 0;border-radius:10px;color:var(--suave);min-width:0}
+.meses b{font-size:.78rem;height:1.4em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meses span{height:84px;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1.5px solid var(--linha)}
+.meses span i{width:26px;border-radius:4px 4px 0 0;background:#C9B3BE}
+.meses small{font-size:.72rem;font-weight:600;margin-top:5px;white-space:nowrap}
+.meses .on{background:#F6EEF2;color:var(--escuro)}
+.meses .on i{background:var(--escuro)}
+.meses .mal b{color:var(--erro)}
+.meses .mal i,.meses .mal.on i{background:var(--erro)}
+.partes{display:flex;gap:2px;height:22px;margin:12px 0 4px}
+.partes i{flex:1 1 0;min-width:3px}
+.partes i:first-child{border-radius:5px 0 0 5px}
+.partes i:last-child{border-radius:0 5px 5px 0}
+.p-ingr{background:#8A3A62}.p-taxa{background:#5C7FC4}.p-hora{background:#E0668C}.p-sobra{background:#0B7D57}
+.cor{display:flex;align-items:center;gap:8px}
+.cor i{width:12px;height:12px;border-radius:3px;flex:none}
+.com-voce{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#DDF1E8;color:#075E41;border-radius:12px;padding:12px 14px;margin-top:10px;font-weight:700}
+.com-voce small{display:block;font-weight:500;font-size:.8rem}
+.com-voce b{font-size:1.35rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dica{border-left:6px solid #D9731F}
+.dica p{font-size:.88rem;margin-top:4px}
 .texto .card p+p{margin-top:9px}

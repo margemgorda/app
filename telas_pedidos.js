@@ -3,8 +3,9 @@
 var MGTelasPedidos = function (A, G) {
   'use strict';
   var P = MGPedidos, M = MGMotor, $ = A.$, $$ = A.$$, esc = A.esc, brl = A.brl;
-  var vista = 'pedidos', filtro = 'abertos', diaVisto = '', prazo = '7', aberto = {};
+  var vista = 'pedidos', filtro = 'abertos', diaVisto = '', mesVisto = '', prazo = '7', aberto = {};
   var SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var NIVEL = { meta: ['✓', 'Na sua meta'], baixo: ['↓', 'Abaixo da sua meta'], hora: ['!', 'Não paga a sua hora inteira'], perde: ['!', 'Abaixo do custo'] };
   var SITU = { orcamento: 'Orçamento', confirmado: 'A fazer', pronto: 'Pronto', entregue: 'Entregue', cancelado: 'Cancelado' };
 
@@ -38,7 +39,7 @@ var MGTelasPedidos = function (A, G) {
 
   // ---------- pedidos ----------
   function abas2() {
-    return '<div class="sub-abas">' + [['pedidos', 'Pedidos'], ['clientes', 'Clientes']].map(function (a) { return '<button data-vista="' + a[0] + '" class="' + (a[0] === vista ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>';
+    return '<div class="sub-abas">' + [['pedidos', 'Pedidos'], ['clientes', 'Clientes'], ['caixa', 'Caixa']].map(function (a) { return '<button data-vista="' + a[0] + '" class="' + (a[0] === vista ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>';
   }
   function cartao(p, h) {
     var c = P.conta(p), at = P.atrasado(p, h), an = P.andamento(p), aFazer = p.situacao === 'confirmado';
@@ -49,6 +50,7 @@ var MGTelasPedidos = function (A, G) {
   }
   function telaPedidos() {
     if (vista === 'clientes') return telaClientes();
+    if (vista === 'caixa') return telaCaixa();
     var h = hoje(), todos = pedidos(), ab = todos.filter(P.aberto), atras = ab.filter(function (p) { return P.atrasado(p, h); }), html = '<h1>Pedidos</h1>' + abas2();
     if (!todos.length) {
       html += '<div class="card comeco"><b>Anote o primeiro pedido</b><p>O preço certo vem do seu cardápio. Você vê na hora quanto sobra, o que falta fazer e o que falta receber.</p></div>';
@@ -385,11 +387,45 @@ var MGTelasPedidos = function (A, G) {
     if (mat.insumos.length) html += bloco('ingred', 'Ingredientes para o que falta', mat.insumos.map(function (x) {
       return '<div class="par"><span>' + esc(x.nome) + '</span><b>' + medida(x.usa, x.medida) + (x.emb && x.compra ? '<small class="cinza">' + x.emb + ' ' + (x.emb > 1 ? 'x ' : '') + esc(x.compra) + '</small>' : '') + '</b></div>';
     }).join(''));
-    var rank = l.slice().sort(function (a, b) { return b.sobra - a.sobra; }), maior = Math.max(rank[0].sobra, 0.01);
-    html += bloco('rank', 'Quanto cada produto deixa', rank.map(function (x) {
-      return '<div class="rank"><span><b>' + esc(x.nome) + '</b><b>' + brl(x.sobra) + '</b></span><div class="fio rk"><i style="width:' + largura(x.sobra / maior) + '%"></i></div><small>vendeu ' + brl(x.vendido) + ' ' + seloMargem(x) + '</small></div>';
-    }).join(''));
+    html += bloco('rank', 'Quanto cada produto deixa', ranking(l));
     $('#tela').innerHTML = html;
+  }
+
+  // Do que mais deixa para o que menos deixa.
+  function ranking(l) {
+    var rank = l.slice().sort(function (a, b) { return b.sobra - a.sobra; }), maior = Math.max(rank[0].sobra, 0.01);
+    return rank.map(function (x) {
+      return '<div class="rank"><span><b>' + esc(x.nome) + '</b><b>' + brl(x.sobra) + '</b></span><div class="fio rk"><i style="width:' + largura(x.sobra / maior) + '%"></i></div><small>' + qtd(x.un) + ' un., vendeu ' + brl(x.vendido) + ' ' + seloMargem(x) + '</small></div>';
+    }).join('');
+  }
+
+  // ---------- caixa do mês ----------
+  function nomeMes(m) { return MESES[+m.slice(5) - 1] + (m.slice(0, 4) === hoje().slice(0, 4) ? '' : ' de ' + m.slice(0, 4)); }
+  function curto(v) { return Math.abs(v) >= 9999.5 ? qtd(Math.round(v / 100) / 10) + ' mil' : Math.round(v).toLocaleString('pt-BR'); }
+  function telaCaixa() {
+    var s = A.seg(), todos = pedidos(), agora = P.mesDe(hoje()), m = mesVisto || agora, html = '<h1>Caixa do mês</h1>' + abas2();
+    if (!todos.some(P.vale)) { $('#tela').innerHTML = html + '<div class="card comeco"><b>O caixa se monta sozinho</b><p>Anote os pedidos e marque o que recebeu. Aqui você vê o que vendeu, o que entrou e quanto ficou com você.</p></div>'; return; }
+    var ms = P.meses(todos, P.somaMeses(agora, -4), P.somaMeses(agora, 1)), topo = Math.max.apply(null, ms.map(function (x) { return x.conta.sobra; }).concat(0.01)), c = P.caixa(s, todos, m), t = c.partes, nome = nomeMes(m);
+    html += '<div class="card"><p class="sub meses-t">Sobra de cada mês, em R$. Toque para ver.</p><div class="meses">' + ms.map(function (x) {
+      var v = x.conta;
+      return '<button data-mes="' + x.mes + '" class="' + (x.mes === m ? 'on' : '') + (v.sobra < -0.005 ? ' mal' : '') + '" aria-pressed="' + (x.mes === m) + '" aria-label="' + esc(nomeMes(x.mes) + ': ' + (v.quantos ? 'sobra ' + brl(v.sobra) + ' em ' + plural(v.quantos, 'pedido', 'pedidos') : 'sem pedidos')) + '"><b>' + (v.quantos ? curto(v.sobra) : '') + '</b><span><i style="height:' + (v.quantos ? Math.max(4, largura(v.sobra / topo)) : 0) + '%"></i></span><small>' + (x.mes === agora ? 'agora' : MESES[+x.mes.slice(5) - 1].slice(0, 3)) + '</small></button>';
+    }).join('') + '</div></div>';
+    if (c.quantos) {
+      html += medidor(c, 'Sobra de ' + nome);
+      var partes = [['ingr', 'Ingredientes, gás e embalagem', t.ingredientes], ['taxa', 'Taxas e imposto', t.taxas], ['hora', 'A sua hora', t.hora], ['sobra', 'Sobra', t.sobra]], cheio = partes.reduce(function (x, p) { return x + Math.max(0, p[2]); }, 0) || 1;
+      html += '<div class="card"><h2 class="sem-topo">Para onde foi o dinheiro</h2><p class="sub">' + plural(c.quantos, 'pedido', 'pedidos') + ', ' + (c.entregues === c.quantos ? (c.quantos === 1 ? 'entregue' : 'todos entregues') : (c.entregues ? c.entregues + ' já ' + (c.entregues === 1 ? 'entregue' : 'entregues') : 'para entregar')) + '. Vendido: <b>' + brl(c.vendido) + '</b></p>' +
+        '<div class="partes" aria-hidden="true">' + partes.map(function (p) { return p[2] > 0.005 ? '<i class="p-' + p[0] + '" style="flex-grow:' + Math.round(p[2] / cheio * 10000) + '"></i>' : ''; }).join('') + '</div>' +
+        partes.filter(function (p) { return p[0] !== 'taxa' || p[2] > 0.005; }).map(function (p) {
+          return '<div class="par"><span class="cor"><i class="p-' + p[0] + '"></i>' + p[1] + '</span><b>' + brl(p[2]) + '<small class="cinza">' + (c.vendido > 0 ? pct(p[2] / c.vendido) : '') + '</small></b></div>';
+        }).join('') + '<div class="com-voce"><span>Fica com você<small>a sua hora e a sobra' + (c.falta > 0 ? ', quando receber tudo' : '') + '</small></span><b>' + brl(c.voce) + '</b></div></div>';
+      if (c.perdeu > 0.99) html += '<div class="card dica"><b>' + brl(c.perdeu) + ' a menos na sua sobra</b><p>É o que os descontos e os preços abaixo do certo tiraram em ' + esc(nome) + '. ' + esc(c.produtos.slice().sort(function (a, b) { return b.perdeu - a.perdeu; })[0].nome) + ' foi o que mais pesou.</p></div>';
+    } else html += '<div class="card vazio">Nenhum pedido para entregar em ' + esc(nome) + '.</div>';
+    html += '<div class="card"><h2 class="sem-topo">O dinheiro que entrou</h2><div class="par"><span>Recebido em ' + esc(nome) + '</span><b class="quite">' + brl(c.recebido) + '</b></div>' +
+      '<div class="par"><span>Falta receber dos pedidos do mês</span><b class="' + (c.falta > 0 ? 'deve' : 'quite') + '">' + brl(c.falta) + '</b></div>' +
+      (c.faltaAntes > 0 ? '<div class="par"><span>Falta receber de meses anteriores</span><b class="deve">' + brl(c.faltaAntes) + '</b></div>' : '') +
+      (c.falta + c.faltaAntes > 0 ? '<button class="btn-linha" data-filtro="receber">Ver quem falta pagar</button>' : '') + '</div>';
+    if (c.produtos.length) html += '<div class="card"><h2 class="sem-topo">Quanto cada produto deixou</h2>' + ranking(c.produtos) + '</div>';
+    $('#tela').innerHTML = html + '<p class="sub centro">A venda conta no mês da entrega. As compras do mercado e as contas da casa não entram aqui.</p>';
   }
 
   // ---------- toques nas telas ----------
@@ -399,11 +435,12 @@ var MGTelasPedidos = function (A, G) {
     function at(n) { return b.getAttribute(n); }
     if (at('data-vista')) { vista = at('data-vista'); A.pintar(); window.scrollTo(0, 0); }
     else if (at('data-dia') !== null) { diaVisto = at('data-dia') === diaVisto ? '' : at('data-dia'); if (diaVisto) filtro = 'abertos'; A.pintar(); }
-    else if (at('data-filtro')) { var c = $('.canais-vista'), r = c ? c.scrollLeft : 0; filtro = at('data-filtro'); diaVisto = ''; A.pintar(); $('.canais-vista').scrollLeft = r; }
+    else if (at('data-filtro')) { var c = $('.canais-vista'), r = c ? c.scrollLeft : 0; vista = 'pedidos'; filtro = at('data-filtro'); diaVisto = ''; A.pintar(); $('.canais-vista').scrollLeft = r; }
     else if (at('data-novo-ped') !== null) camadaPedido(null, true);
     else if (at('data-ped')) camadaVer(at('data-ped'));
     else if (at('data-novo-cli') !== null) camadaCliente(null);
     else if (at('data-vercli')) camadaCliente(at('data-vercli'));
+    else if (at('data-mes')) { mesVisto = at('data-mes'); A.pintar(); }
     else if (at('data-prazo')) { prazo = at('data-prazo'); A.pintar(); }
     else if (at('data-fez')) {
       var m = P.marcar(A.seg(), noPrazo(), at('data-fez'), +at('data-q')), antes = {};

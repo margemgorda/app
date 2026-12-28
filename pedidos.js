@@ -99,24 +99,29 @@ var MGPedidos = (function () {
   // O produto do cardápio que está na linha: pelo código e, se ele foi apagado e refeito, pelo nome.
   function produto(seg, l) { return (l.item && porId(seg.itens, l.item)) || (seg.itens || []).filter(function (x) { return x.nome === l.nome; })[0] || null; }
   function chaveDe(seg, l) { var it = produto(seg, l); return it ? (it.id || 'nome:' + it.nome) : 'nome:' + l.nome; }
-  // Um cartão por produto: quanto foi pedido, quanto está feito, quantas receitas faltam e quanto ele deixa.
-  function producao(seg, pedidos) {
+  // Os pedidos somados por produto. perdeu = o que deixou de sobrar por vender abaixo do preço certo do dia, com o desconto junto.
+  function agrupar(seg, pedidos) {
     var m = {}, lista = [];
-    pedidos.filter(aberto).sort(ordem).forEach(function (p) {
+    pedidos.slice().sort(ordem).forEach(function (p) {
       var c = conta(p), f = c.bruto > 0 ? c.vendido / c.bruto : 0;
       p.itens.forEach(function (l) {
         var k = chaveDe(seg, l), x = m[k], v = n(l.preco) * n(l.vendas);
         if (!x) {
           var it = produto(seg, l);
-          x = m[k] = { chave: k, nome: it ? it.nome : l.nome, it: it, un: 0, feito: 0, quem: [], bruto: 0, vendido: 0, custo: 0, mao: 0, taxas: 0, metaR: 0 };
+          x = m[k] = { chave: k, nome: it ? it.nome : l.nome, it: it, un: 0, feito: 0, quem: [], bruto: 0, vendido: 0, custo: 0, mao: 0, taxas: 0, metaR: 0, perdeu: 0 };
           lista.push(x);
         }
         x.un += n(l.un); x.feito += Math.min(n(l.feito), n(l.un)); x.quem.push({ pedido: p, un: n(l.un), feito: n(l.feito) });
         x.bruto += v; x.vendido += v * f; x.custo += n(l.custo) * n(l.vendas); x.mao += n(l.mao) * n(l.vendas); x.taxas += v * f * n(l.taxas); x.metaR += v * n(l.meta);
+        x.perdeu += Math.max(0, n(l.certo) * n(l.vendas) - v * f) * (1 - n(l.taxas));
       });
     });
+    return lista.map(fechar);
+  }
+  // Um cartão por produto: quanto foi pedido, quanto está feito, quantas receitas faltam e quanto ele deixa.
+  function producao(seg, pedidos) {
+    var lista = agrupar(seg, pedidos.filter(aberto));
     lista.forEach(function (x) {
-      fechar(x);
       x.falta = casas(Math.max(0, x.un - x.feito), 4); x.rende = x.it ? rende(x.it) : 1;
       x.receitas = Math.ceil(x.falta / x.rende - 1e-9); x.sobram = casas(x.receitas * x.rende - x.falta, 4);
       x.minutos = x.it ? x.receitas * minutos(seg, x.it) : 0;
@@ -168,7 +173,32 @@ var MGPedidos = (function () {
     return mudou;
   }
 
-  return { produto: produto, linha: linha, conta: conta, somar: somar, pago: pago, minutos: minutos, aberto: aberto, atrasado: atrasado, ordem: ordem, somaDias: somaDias, dataDe: dataDe,
+  // ---------- caixa do mês ----------
+  // Venda conta no mês da entrega; recebimento, no dia em que o dinheiro entrou. Orçamento e cancelado não são venda.
+  function vale(p) { return aberto(p) || p.situacao === 'entregue'; }
+  function mesDe(d) { return String(d || '').slice(0, 7); }
+  function somaMeses(m, q) { var p = m.split('-'); return dataDe(new Date(+p[0], +p[1] - 1 + q, 1)).slice(0, 7); }
+  function doMes(pedidos, m) { return pedidos.filter(function (p) { return vale(p) && mesDe(p.entrega_dia) === m; }); }
+  function meses(pedidos, de, ate) {
+    var l = [];
+    for (var m = de; m <= ate; m = somaMeses(m, 1)) l.push({ mes: m, conta: somar(doMes(pedidos, m)) });
+    return l;
+  }
+  function caixa(seg, pedidos, m) {
+    var l = doMes(pedidos, m), c = somar(l), ent = l.filter(function (p) { return p.situacao === 'entregue'; });
+    c.entregues = ent.length;
+    c.recebido = cent(pedidos.reduce(function (s, p) { return s + (p.pagamentos || []).reduce(function (t, x) { return t + (mesDe(x.dia) === m ? n(x.valor) : 0); }, 0); }, 0));
+    c.faltaAntes = somar(pedidos.filter(function (p) { return vale(p) && mesDe(p.entrega_dia) < m; })).falta;
+    // As quatro partes fecham no centavo com o vendido.
+    c.partes = { taxas: cent(c.taxas), hora: cent(c.mao), sobra: cent(c.sobra) };
+    c.partes.ingredientes = cent(cent(c.vendido) - c.partes.taxas - c.partes.hora - c.partes.sobra);
+    c.voce = cent(c.partes.hora + c.partes.sobra);                 // a hora dela também fica com ela
+    c.produtos = agrupar(seg, l).sort(function (a, b) { return b.sobra - a.sobra; });
+    c.perdeu = cent(c.produtos.reduce(function (s, x) { return s + x.perdeu; }, 0));
+    return c;
+  }
+
+  return { vale: vale, mesDe: mesDe, somaMeses: somaMeses, meses: meses, caixa: caixa, produto: produto, linha: linha, conta: conta, somar: somar, pago: pago, minutos: minutos, aberto: aberto, atrasado: atrasado, ordem: ordem, somaDias: somaDias, dataDe: dataDe,
            semana: semana, andamento: andamento, mudar: mudar, producao: producao, pronto: pronto, materiais: materiais, marcar: marcar, cent: cent };
 })();
 if (typeof module !== 'undefined') module.exports = MGPedidos;
