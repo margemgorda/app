@@ -65,6 +65,7 @@ var MGNuvem = (function () {
     if (seg) return 'Já mandamos um código agora há pouco. Espere ' + seg[1] + ' segundos e peça de novo.';
     if (r.status === 429 && cod === 'over_email_send_rate_limit') return 'Muitos pedidos de código agora. Espere alguns minutos e tente de novo.';
     if (r.status === 429) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+    if (cod === 'captcha_failed') return 'Não deu para confirmar que você não é um robô. Espere a caixinha carregar e tente de novo.';
     if (cod === 'otp_expired') return 'Código errado ou vencido. Confira o último e-mail que chegou ou peça outro.';
     if (cod === 'email_address_invalid' || cod === 'validation_failed') return 'Confira o e-mail: parece que falta alguma coisa nele.';
     return 'Não deu certo agora. Tente de novo em alguns minutos.';
@@ -73,8 +74,10 @@ var MGNuvem = (function () {
   return {
     sessao: ler,
     quandoCair: function (f) { aoCair = f; },
-    pedirCodigo: function (email) {
-      return http('POST', '/auth/v1/otp', { email: email, create_user: true }).then(function (r) { if (!r.ok) throw { frase: erroLogin(r) }; });
+    pedirCodigo: function (email, prova) {
+      var corpo = { email: email, create_user: true };
+      if (prova) corpo.gotrue_meta_security = { captcha_token: prova };
+      return http('POST', '/auth/v1/otp', corpo).then(function (r) { if (!r.ok) throw { frase: erroLogin(r) }; });
     },
     entrar: function (email, codigo) {
       return http('POST', '/auth/v1/verify', { type: 'email', email: email, token: codigo }).then(function (r) {
@@ -85,6 +88,14 @@ var MGNuvem = (function () {
     sair: function () {
       var s = ler(); guardar(null);
       return s ? http('POST', '/auth/v1/logout?scope=local', {}, s.token).catch(function () {}) : Promise.resolve();
+    },
+    // Apaga login, perfil e negócios no servidor. Volta false se o e-mail digitado não for o da conta.
+    apagarConta: function (email) {
+      return pedir('POST', '/rest/v1/rpc/apagar_minha_conta', { confirma: email }).then(function (r) {
+        if (!r.ok) throw { resposta: r };
+        if (r.dados === true) guardar(null);
+        return r.dados === true;
+      });
     },
     situacao: function () {
       return pedir('POST', '/rest/v1/rpc/minha_situacao', {}).then(function (r) {
@@ -104,6 +115,24 @@ var MGNuvem = (function () {
       return base
         ? pedir('PATCH', '/rest/v1/negocios?select=atualizado_em&segmento=eq.' + segmento + '&atualizado_em=eq.' + encodeURIComponent(base), { dados: dados }, quer)
         : pedir('POST', '/rest/v1/negocios?select=atualizado_em', { segmento: segmento, dados: dados }, quer);
-    }
+    },
+    // Clientes e pedidos. O servidor devolve até 1.000 linhas por vez: aqui vem tudo, página por página.
+    lerLinhas: function (tabela, filtro) {
+      function pagina(k, junto) {
+        return pedir('GET', '/rest/v1/' + tabela + '?' + filtro + '&limit=1000&offset=' + k * 1000).then(function (r) {
+          if (!r.ok) throw { resposta: r };
+          junto = junto.concat(r.dados || []);
+          return (r.dados || []).length === 1000 && k < 30 ? pagina(k + 1, junto) : junto;
+        });
+      }
+      return pagina(0, []);
+    },
+    porLinha: function (tabela, linha, base) {
+      var quer = { Prefer: 'return=representation' }, c = '/rest/v1/' + tabela + '?select=atualizado_em';
+      if (!base) return pedir('POST', c, linha, quer);
+      var corpo = {}; for (var k in linha) if (k !== 'id') corpo[k] = linha[k];
+      return pedir('PATCH', c + '&id=eq.' + linha.id + '&atualizado_em=eq.' + encodeURIComponent(base), corpo, quer);
+    },
+    tirarLinha: function (tabela, id) { return pedir('DELETE', '/rest/v1/' + tabela + '?select=id&id=eq.' + id, undefined, { Prefer: 'return=representation' }); }
   };
 })();

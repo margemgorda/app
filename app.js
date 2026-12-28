@@ -22,7 +22,7 @@
   };
   // receita: o ramo faz receita que rende várias unidades. preparo: o ramo tem o que a pessoa faz (massa, recheio).
   var TERMOS = {
-    confeitaria: { insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'produto', receita: true,
+    confeitaria: { pedidos: true, insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'produto', receita: true,
       pergunta: 'O que você vende?', exemplo: 'Ex.: brigadeiro de Ninho', oque: 'O que vai nele?', base: 'Conte a receita inteira, do jeito que você faz.',
       preparo: 'Massas, recheios e coberturas. Mudou um deles, todos os produtos que usam se refazem.', exPreparo: 'massa de brigadeiro',
       campos: ['rende', 'porVenda', 'minutos', 'emb', 'precoHoje'], marque: 'Marque o que entra na receita. A quantidade e a caixa da venda vêm depois.',
@@ -101,12 +101,17 @@
     var t = termos();
     var abas = [['precos', 'Preços']];
     if (!t.semInsumos) abas.push(['insumos', t.insumos]);
-    abas.push(['canais', 'Canais'], ['ajustes', 'Ajustes']);
+    if (t.pedidos) { abas.unshift(['pedidos', 'Pedidos'], ['producao', 'Produção']); abas.push(['ajustes', 'Ajustes']); }
+    else { abas.push(['canais', 'Canais'], ['ajustes', 'Ajustes']); if (aba === 'pedidos' || aba === 'producao') aba = 'precos'; }
     if (t.semInsumos && aba === 'insumos') aba = 'precos';
     $('#abas').innerHTML = abas.map(function (a) {
-      return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba ? 'on' : '') + '">' + a[1] + '</button>';
+      return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba || (t.pedidos && a[0] === 'ajustes' && aba === 'canais') ? 'on' : '') + '">' + a[1] + '</button>';
     }).join('');
-    ({ precos: telaPrecos, insumos: telaInsumos, canais: telaCanais, ajustes: telaAjustes })[aba]();
+    ({ pedidos: T.pedidos, producao: T.producao, precos: telaPrecos, insumos: telaInsumos, canais: telaCanais, ajustes: telaAjustes })[aba]();
+    // Com pedidos na barra de baixo, os canais moram dentro de Ajustes.
+    if (t.pedidos && (aba === 'ajustes' || aba === 'canais')) $('#tela h1').insertAdjacentHTML('afterend', '<div class="sub-abas">' + [['ajustes', 'Geral'], ['canais', 'Canais de venda']].map(function (a) {
+      return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba ? 'on' : '') + '">' + a[1] + '</button>';
+    }).join('') + '</div>');
     if (travado()) $$('#tela input, #tela select').forEach(function (el) { el.disabled = true; });
   }
   document.addEventListener('click', function (e) {
@@ -459,7 +464,7 @@
       var nome = it.nome, igual = !nome || semAcento(de.nome).indexOf(semAcento(nome)) >= 0;
       nome = igual ? de.nome + (ehModelo ? '' : ' (cópia)') : nome;
       if (erroEm(cam, repetido(s.itens, -1, nome, 'um ' + t.item))) return;
-      it = ehModelo ? trazerModelo(s, de) : clone(de); it.nome = nome; it.precoHoje = null;
+      it = ehModelo ? trazerModelo(s, de) : clone(de); delete it.id; it.nome = nome; it.precoHoje = null;
       nota = ehModelo ? 'Receita de exemplo. Números de exemplo: faça a conta com os seus.' : 'Copiado de ' + de.nome + '. Troque só o que muda.';
       ir(t.semInsumos ? 'dados' : 'quanto');
     }
@@ -857,7 +862,9 @@
       '<button class="btn-linha" id="trocar">Trocar de negócio</button>' +
       '<button class="btn-linha btn-perigo" id="recomecar" style="margin-top:8px">Voltar aos números de exemplo</button></div>' +
       '<div class="card"><h2 style="margin-top:0">Sua conta</h2><p class="sub">' + esc(conta.email) + '<br>' + esc(fraseConta()) + '</p>' +
-      '<button class="btn-linha" data-sair>Sair deste aparelho</button></div>';
+      '<button class="btn-linha" data-sair>Sair deste aparelho</button>' +
+      '<button class="btn-linha btn-perigo" data-apagar-conta style="margin-top:8px">Apagar a minha conta</button>' +
+      '<p class="sub centro"><a href="privacidade.html" target="_blank" rel="noopener">Privacidade: o que a gente guarda</a></p></div>';
     $('#tela').innerHTML = html;
   }
   function campoAj(path, rot, val, tipo, dica) {
@@ -929,7 +936,7 @@
   function fraseTrava() {
     var a = estado.situacao || {};
     return (a.pago_ate ? 'O seu acesso venceu em ' + dia(a.pago_ate + 'T12:00:00') + '.' : 'Os seus 7 dias grátis terminaram.') +
-      ' Os seus números continuam guardados e você pode ver tudo, mas não dá para mudar.';
+      ' Os seus números ficam guardados' + (a.guarda_ate ? ' até ' + dia(a.guarda_ate + 'T12:00:00') : '') + ' e você pode ver tudo, mas não dá para mudar.';
   }
   function fraseConta() {
     var a = estado.situacao;
@@ -954,6 +961,7 @@
   var relogioEnvio = null, enviando = false, deNovo = false, conflito = null, espera = 0;
   function sinal(txt) { $('#topo-sinc').textContent = txt; }
   function temSujo() { return Object.keys(estado.sujo).length > 0; }
+  function falta() { return temSujo() || G.temSujo(); }
   function agendarEnvio(ms) { clearTimeout(relogioEnvio); relogioEnvio = setTimeout(enviar, ms); if (temSujo()) sinal('Salvando...'); }
   // Compara o conteúdo sem ligar para a ordem dos campos (o banco devolve em outra ordem).
   function igual(a, b) { return canonico(a) === canonico(b); }
@@ -979,7 +987,10 @@
         else if (!(e && e.caiu)) { sinal('Não subiu ainda: salvo só neste aparelho'); if (e && e.frase) recado(e.frase); }
       }).then(function () { enviando = false; if (deNovo) { deNovo = false; agendarEnvio(200); } });
   }
-  function pintarSinal() { sinal(!conta || !estado.carregado ? '' : (temSujo() ? (travado() ? '' : 'Salvando...') : 'Salvo')); }
+  function pintarSinal() {
+    var p = G.andamento();
+    sinal(!conta || !estado.carregado ? '' : (temSujo() || p === 'indo' ? (travado() ? '' : 'Salvando...') : (p === 'fora' ? 'Sem internet: salvo só neste aparelho' : (p === 'parado' ? 'Um pedido não subiu: abra e confira' : 'Salvo'))));
+  }
 
   function enviarUm(k) {
     var erro = V.tudo(estado.dados[k]);
@@ -1035,7 +1046,7 @@
       conflito = null; guardarLocal(); fecharFolha(); pintar(); agendarEnvio(100);
     };
   }
-  function depoisDaFolha() { if (conflito) perguntarConflito(); }
+  function depoisDaFolha() { if (conflito) perguntarConflito(); else if (G.conflito()) T.conflito(); }
 
   // Traz o que está na nuvem. O que mudou aqui e ainda não subiu nunca é trocado sem perguntar.
   function atualizar() {
@@ -1068,13 +1079,15 @@
       estado.carregado = true; gravar(); pintar(); pintarSinal();
       if (conflito) perguntarConflito();
       if (temSujo()) agendarEnvio(100);
+      G.baixar().catch(function () {});       // pedidos vêm à parte: se falharem, os preços continuam funcionando
     });
   }
 
   // ---------- entrar e sair ----------
   function abrirConta(sessao) {
     conta = { id: sessao.id, email: sessao.email };
-    estado = lerLocal() || novoEstado(); lembrar();
+    estado = lerLocal() || novoEstado(); lembrar(); G.abrir(conta.id);
+    if (G.lista('pedidos', estado.atual).length) aba = 'pedidos';
     if (estado.carregado) pintar(); else telaCarregando();
     atualizar().catch(function (e) {
       if (!conta || (e && e.caiu)) return;
@@ -1092,20 +1105,44 @@
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-sair]'); if (!b || !conta) return;
-    if (temSujo() && !travado() && !b.classList.contains('armado')) {
-      b.classList.add('armado'); agendarEnvio(0);
+    if (falta() && !travado() && !b.classList.contains('armado')) {
+      b.classList.add('armado'); agendarEnvio(0); G.enviar();
       b.textContent = 'Há mudanças que ainda não subiram. Toque de novo para sair e perder'; return;
     }
-    localStorage.removeItem(chave()); fecharConta(); N.sair(); telaEmail();
+    localStorage.removeItem(chave()); G.esquecer(); fecharConta(); N.sair(); telaEmail();
+  });
+  // Apagar a conta: pede o e-mail digitado, para ninguém apagar sem querer. Vale mesmo com o teste terminado.
+  document.addEventListener('click', function (e) {
+    if (!conta || !e.target.closest('[data-apagar-conta]')) return;
+    var a = estado.situacao || {}, email = conta.email;
+    abrirFolha(topoFolha('Apagar a minha conta') + '<p>Apaga agora o seu login, os seus números, os seus clientes e os seus pedidos, em todos os negócios. <b>Não dá para desfazer.</b></p><p class="sub" style="margin-top:8px">Usa o app em outros aparelhos? Antes, toque em Sair deste aparelho em cada um. Apagar aqui não tira a cópia que ficou neles.</p>' +
+      (a.pago_ate ? '<div class="aviso">Você tem uma assinatura. Cancele a cobrança na Kiwify antes: apagar a conta aqui não cancela o pagamento.</div>' : '') +
+      '<label for="ac_email">Para confirmar, digite o seu e-mail <small>' + esc(email) + '</small></label><input type="email" id="ac_email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+      '<div class="folha-acoes"><button class="btn-perigo" id="ac_vai">Apagar tudo</button><button class="btn-cheio" data-fechar>Não apagar</button></div>');
+    $('#folha').onclick = function (ev) { if (ev.target.closest('[data-fechar]') || ev.target === this) fecharFolha(); };
+    $('#ac_vai').onclick = function () {
+      var b = this;
+      if ($('#ac_email').value.trim().toLowerCase() !== email.toLowerCase()) { erroFolha('O e-mail não é igual ao da sua conta.'); return; }
+      b.disabled = true; b.textContent = 'Apagando...'; clearTimeout(relogioEnvio);
+      N.apagarConta(email).then(function (foi) {
+        if (!foi) throw {};
+        localStorage.removeItem(chave()); G.esquecer(); fecharConta(); telaEmail('', 'A sua conta e tudo o que você digitou foram apagados.');
+      }).catch(function (x) {
+        if (x && x.caiu) return;
+        b.disabled = false; b.textContent = 'Apagar tudo';
+        erroFolha(x && x.rede ? 'Sem internet. Nada foi apagado: confira a conexão e tente de novo.' : 'Não deu para apagar agora. Nada mudou. Tente de novo em alguns minutos.');
+      });
+    };
   });
   function fecharConta() {
-    clearTimeout(relogioEnvio); conta = null; conflito = null; deNovo = false; estado = novoEstado(); memo = {}; aba = 'precos';
+    primeira = true;
+    clearTimeout(relogioEnvio); G.fechar(); conta = null; conflito = null; deNovo = false; estado = novoEstado(); memo = {}; aba = 'precos';
     $$('.camada').forEach(function (d) { d.remove(); }); document.body.style.overflow = '';
     if (!$('#folha').hidden) fecharFolha();
   }
   N.quandoCair(function () {
     var email = conta ? conta.email : '';
-    fecharConta(); telaEmail(email, 'Por segurança, entre de novo. Os seus números continuam guardados.');
+    fecharConta(); telaEmail(email, 'Por segurança, entre de novo para ver os seus números.');
   });
 
   // O e-mail que está esperando o código fica anotado: no celular, ir ao aplicativo de e-mail pode recarregar esta página.
@@ -1120,15 +1157,16 @@
       '<p class="sub">A gente manda um código para ele. Não precisa criar senha.</p>' +
       '<form id="f-email" class="card" novalidate><label for="l_email" style="margin-top:0">Seu e-mail</label>' +
       '<input type="email" id="l_email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="254" value="' + esc(email || '') + '">' +
-      '<p class="erro" id="l_erro" role="alert"' + (frase ? '' : ' hidden') + '>' + esc(frase || '') + '</p>' +
+      '<div id="l_robo" class="robo"></div><p class="erro" id="l_erro" role="alert"' + (frase ? '' : ' hidden') + '>' + esc(frase || '') + '</p>' +
       '<button class="btn-cheio btn-linha" id="l_vai" style="margin-top:14px">Receber o código</button></form>' +
-      '<p class="sub centro">No primeiro acesso você ganha 7 dias grátis, sem cartão. O e-mail serve para você entrar e achar os seus números em qualquer aparelho.</p>';
+      '<p class="sub centro">No primeiro acesso você ganha 7 dias grátis, sem cartão. O e-mail serve para você entrar e achar os seus números em qualquer aparelho.<br><a href="privacidade.html" target="_blank" rel="noopener">Privacidade: o que a gente guarda</a></p>';
+    MGRobo.mostrar($('#l_robo'));
     $('#f-email').onsubmit = function (e) {
       e.preventDefault();
       var v = $('#l_email').value.trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { erroLogin('Confira o e-mail: parece que falta alguma coisa nele.'); $('#l_email').focus(); return; }
       ocupado('Mandando...');
-      N.pedirCodigo(v).then(function () {
+      MGRobo.pegar().then(function (prova) { return N.pedirCodigo(v, prova); }).then(function () {
         localStorage.setItem(ESPERA, JSON.stringify({ email: v, quando: Date.now() })); telaCodigo(v);
       }).catch(function (x) { livre('Receber o código'); erroLogin(fraseErro(x)); });
     };
@@ -1143,7 +1181,7 @@
       '<input type="text" id="l_codigo" class="codigo" name="codigo" autocomplete="one-time-code" inputmode="numeric" maxlength="' + (D + 6) + '">' +
       '<p class="erro" id="l_erro" role="alert" hidden></p>' +
       '<button class="btn-cheio btn-linha" id="l_vai" style="margin-top:14px">Entrar</button></form>' +
-      '<button class="btn-linha" id="l_outro"></button><button class="btn-linha" id="l_troca" style="margin-top:8px">Usar outro e-mail</button>';
+      '<div id="l_robo" class="robo"></div><button class="btn-linha" id="l_outro"></button><button class="btn-linha" id="l_troca" style="margin-top:8px">Usar outro e-mail</button>';
     var campo = $('#l_codigo'), indo = false;
     function entrar() {
       var c = campo.value.replace(/\D/g, '');
@@ -1165,11 +1203,11 @@
     }
     outro.onclick = function () {
       outro.disabled = true; outro.textContent = 'Mandando...';
-      N.pedirCodigo(email).then(function () {
+      MGRobo.pegar().then(function (prova) { return N.pedirCodigo(email, prova); }).then(function () {
         localStorage.setItem(ESPERA, JSON.stringify({ email: email, quando: Date.now() })); contar(); recado('Mandamos outro código. Vale só o último.');
       }).catch(function (x) { contar(); erroLogin(fraseErro(x)); });
     };
-    contar(); campo.focus();
+    MGRobo.mostrar($('#l_robo')); contar(); campo.focus();
   }
   function erroLogin(f) { var el = $('#l_erro'); if (el) { el.textContent = f; el.hidden = false; } }
   function fraseErro(x) { return x && x.frase ? x.frase : 'Sem internet. Confira a conexão e tente de novo.'; }
@@ -1179,11 +1217,29 @@
   // ---------- começo e volta ao app ----------
   function voltar() { if (conta && estado.carregado && document.visibilityState === 'visible') atualizar().catch(function () {}); }
   document.addEventListener('visibilitychange', voltar);
-  window.addEventListener('online', function () { if (conta) { espera = 0; agendarEnvio(0); voltar(); } });
+  window.addEventListener('online', function () { if (conta) { espera = 0; agendarEnvio(0); G.enviar(); voltar(); } });
   window.addEventListener('storage', function (e) {
     if (e.key === 'mg_sessao') { if (!e.newValue && conta) { fecharConta(); telaEmail(); } return; }
     if (conta && e.key === chave() && e.newValue && !temSujo() && !mexendo()) { estado = lerLocal() || estado; lembrar(); pintar(); }
   });
+
+  // ---------- pedidos e clientes: guarda.js guarda, telas_pedidos.js mostra ----------
+  var primeira = true;
+  var G = MGGuarda({
+    travado: travado, mexendo: mexendo, igual: igual, avisar: recado, sinal: function () { if (!enviando) pintarSinal(); },
+    situacao: function () { return N.situacao().then(function (s) { estado.situacao = s; guardarLocal(); }); },
+    mudou: function () {
+      if (mexendo() || !estado.carregado) return;
+      if (primeira && aba === 'precos' && seg() && termos().pedidos && G.lista('pedidos', estado.atual).length) aba = 'pedidos';
+      primeira = false; pintar(); pintarSinal();
+    },
+    conflito: function () { if (!temFolha()) T.conflito(); }
+  });
+  var T = MGTelasPedidos({
+    $: $, $$: $$, esc: esc, num: num, brl: brl, nfmt: nfmt, dfmt: dfmt, camada: camada, tirarCamada: tirarCamada, topo: topoFolha, erroEm: erroEm, recado: recado, semAcento: semAcento, maiuscula: maiuscula,
+    seg: seg, segmento: function () { return estado.atual; }, canalVisto: function () { return canalVisto(seg()); }, paraMostrar: paraMostrar, novoId: novoId, gravar: gravar,
+    travado: travado, pintar: pintar, temFolha: temFolha
+  }, G);
 
   var inicio = N.sessao(), aguarda = pendente();
   if (inicio) abrirConta(inicio); else if (aguarda) telaCodigo(aguarda.email); else telaEmail();

@@ -4,5 +4,6 @@ var MG_CONFIG = {
   url: 'https://ogopegytcdidhlfaottz.supabase.co',
   chave: 'sb_publishable_OdxNE7RO6tdDJPq3m0MqrA_bGyM-zAo',
   digitos: 8,        // tamanho do código que chega por e-mail (o mesmo do painel do Supabase)
-  reenviar: 60       // segundos entre um código e outro
+  reenviar: 60,      // segundos entre um código e outro
+  robo: ''           // chave do site no Cloudflare Turnstile (pública). Vazia = proteção contra robô desligada
 };
