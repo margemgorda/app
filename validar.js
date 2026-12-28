@@ -12,7 +12,7 @@ var MGValida = (function () {
   function pct(v, nome) { return ok(v, 0, 0.99) ? '' : nome + ' vai de 0 a 99%.'; }
   function primeira(lista) { for (var i = 0; i < lista.length; i++) if (lista[i]) return lista[i]; return ''; }
 
-  function insumo(x) { return primeira([valor(x.preco, 'O preço pago'), positivo(x.rende, 'Quanto rende')]); }
+  function insumo(x) { return primeira([valor(x.preco, 'O preço pago'), positivo(x.rende, 'A quantidade que vem')]); }
   function item(it) {
     var e = primeira([
       positivo(it.rende, 'O rendimento'), positivo(it.porVenda, 'As unidades por venda'),
@@ -20,11 +20,15 @@ var MGValida = (function () {
       valor(it.custoDireto, 'O custo do produto'), valor(it.outros, 'O campo de outros custos'),
       pct(it.comissaoProf, 'A comissão do profissional'), pct(it.margem, 'A margem'), valor(it.precoHoje, 'O preço que você cobra hoje')
     ]);
-    if (e) return e;
-    var f = it.ficha || [];
+    return e || ficha(it.ficha || []);
+  }
+  function ficha(f) {
     if (f.length > 60) return 'Cabem até 60 linhas aqui.';
-    for (var i = 0; i < f.length; i++) if (vazio(f[i].qtd) || !ok(f[i].qtd, 0, MIL, true)) return 'A quantidade precisa ser maior que zero. Para tirar da lista, toque no x.';
+    for (var i = 0; i < f.length; i++) if (vazio(f[i].qtd) || !ok(f[i].qtd, 0, MIL, true)) return 'A quantidade precisa ser maior que zero. Para tirar da lista, toque em tirar.';
     return '';
+  }
+  function preparo(p) {
+    return primeira([positivo(p.rende, 'O total da receita'), valor(p.minutos, 'O tempo de trabalho', 100000)]) || ficha(p.ficha || []);
   }
   function canal(c) {
     var e = primeira([pct(c.comissao, 'A comissão'), pct(c.pagamento, 'A taxa de pagamento'), pct(c.margem, 'A margem'), valor(c.taxaFixa, 'A taxa fixa', 100000)]);
@@ -48,17 +52,18 @@ var MGValida = (function () {
     return e;
   }
   function limites(s) {
-    var m = { insumos: 500, itens: 500, canais: 30, custosFixos: 100, equipamentos: 100 };
+    var m = { insumos: 500, preparos: 200, itens: 500, canais: 30, custosFixos: 100, equipamentos: 100 };
     for (var k in m) if ((s[k] || []).length > m[k]) return 'Chegou ao limite de ' + m[k] + ' nesta lista.';
     return JSON.stringify(s).length > 280000 ? 'Os dados passaram do tamanho que o app guarda.' : '';
   }
   function tudo(s) {
     var e = limites(s) || ajustes(s);
     (s.insumos || []).forEach(function (x) { e = e || insumo(x); });
+    (s.preparos || []).forEach(function (x) { e = e || preparo(x); });
     (s.itens || []).forEach(function (x) { e = e || item(x); });
     (s.canais || []).forEach(function (x) { e = e || canal(x); });
     return e;
   }
-  return { insumo: insumo, item: item, canal: canal, ajustes: ajustes, limites: limites, tudo: tudo };
+  return { insumo: insumo, preparo: preparo, item: item, canal: canal, ajustes: ajustes, limites: limites, tudo: tudo };
 })();
 if (typeof module !== 'undefined') module.exports = MGValida;

@@ -36,13 +36,26 @@ var MGMotor = (function () {
     return 0;
   }
 
-  function custoFicha(seg, item) {
-    var porId = {};
-    (seg.insumos || []).forEach(function (i) { porId[i.id] = i; });
-    return (item.ficha || []).reduce(function (s, l) {
-      var ins = porId[l.insumo];
+  function achar(lista, id) { return (lista || []).filter(function (x) { return x.id === id; })[0]; }
+
+  // Preparo (massa, recheio, molho): o que leva + o tempo dele, dividido pelo que rende. Preparo só leva insumo.
+  function custoPreparo(seg, p) {
+    var total = (p.ficha || []).reduce(function (s, l) {
+      var ins = achar(seg.insumos, l.insumo);
       return s + (ins ? n(l.qtd) * custoUso(ins) : 0);
-    }, 0);
+    }, 0) + n(p.minutos) / 60 * valorHora(seg);
+    return total / (n(p.rende) > 0 ? n(p.rende) : 1);
+  }
+
+  // Custo de 1 unidade do que está na linha da ficha: um preparo ou um insumo.
+  function custoLinha(seg, l) {
+    if (l.preparo) { var p = achar(seg.preparos, l.preparo); return p ? custoPreparo(seg, p) : 0; }
+    var ins = achar(seg.insumos, l.insumo);
+    return ins ? custoUso(ins) : 0;
+  }
+
+  function custoFicha(seg, item) {
+    return (item.ficha || []).reduce(function (s, l) { return s + n(l.qtd) * custoLinha(seg, l); }, 0);
   }
 
   // Regra do ,90 das planilhas: parte decimal acima de 0,90 sobe para o próximo ,90.
@@ -92,6 +105,6 @@ var MGMotor = (function () {
   }
 
   return { custoUso: custoUso, desgaste: desgaste, totalFixos: totalFixos, horasVendaveis: horasVendaveis,
-           valorHora: valorHora, custoFicha: custoFicha, custos: custos, preco: preco, noventa: noventa };
+           valorHora: valorHora, custoFicha: custoFicha, custoPreparo: custoPreparo, custoLinha: custoLinha, custos: custos, preco: preco, noventa: noventa };
 })();
 if (typeof module !== 'undefined') module.exports = MGMotor;

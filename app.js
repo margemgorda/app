@@ -15,26 +15,34 @@
   };
 
   var ROTULOS = {
-    rende: 'Rende (unidades)', porVenda: 'Unidades por venda', minutos: 'Tempo de trabalho (min)',
-    emb: 'Embalagem (R$)', embEntrega: 'Embalagem para entrega (R$)', custoDireto: 'Custo do produto (R$)',
+    rende: 'Rende quantas unidades?', porVenda: 'Você vende de quantos em quantos?', minutos: 'Quanto tempo leva? (minutos)',
+    emb: 'Embalagem (R$)', embEntrega: 'Embalagem para entrega (R$)', custoDireto: 'Quanto você paga nele? (R$)',
     outros: 'Outros custos por venda (R$)', comissaoProf: 'Comissão do profissional (%)',
-    margem: 'Margem só deste item (%)', precoHoje: 'Preço que você cobra hoje (R$)', categoria: 'Categoria'
+    margem: 'Margem só deste item (%)', precoHoje: 'Quanto você cobra hoje? (R$)', categoria: 'Categoria'
   };
+  // receita: o ramo faz receita que rende várias unidades. preparo: o ramo tem o que a pessoa faz (massa, recheio).
   var TERMOS = {
-    confeitaria: { insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'produto', ficha: 'Receita',
-      campos: ['rende', 'porVenda', 'minutos', 'precoHoje'],
-      rotulos: { rende: 'A receita rende (unidades)', porVenda: 'Unidades por venda (cento = 100)', minutos: 'Tempo de trabalho na receita (min)' },
+    confeitaria: { insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'produto', receita: true,
+      pergunta: 'O que você vende?', exemplo: 'Ex.: brigadeiro de Ninho', oque: 'O que vai nele?', base: 'Conte a receita inteira, do jeito que você faz.',
+      preparo: 'Massas, recheios e coberturas. Mudou um deles, todos os produtos que usam se refazem.', exPreparo: 'massa de brigadeiro',
+      campos: ['rende', 'porVenda', 'minutos', 'emb', 'precoHoje'], marque: 'Marque o que entra na receita. A quantidade e a caixa da venda vêm depois.',
+      rotulos: { rende: 'A receita rende quantos?', minutos: 'Quanto tempo você leva na receita? (minutos)', emb: 'Embalagem de cada venda (R$)' }, dicas: { emb: 'se não está na receita' },
       desc: 'Bolos, doces e encomendas' },
-    hamburgueria: { insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'lanche', ficha: 'Ficha técnica',
+    hamburgueria: { insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'lanche',
+      pergunta: 'Qual é o lanche?', exemplo: 'Ex.: X-Tudo', oque: 'O que vai nele?', base: 'Conte 1 lanche.',
       campos: ['emb', 'embEntrega', 'precoHoje'], rotulos: { emb: 'Embalagem no balcão (R$)' }, desc: 'Lanches, balcão e delivery' },
-    barbearia: { insumos: 'Insumos', insumo: 'insumo', rende: 'usos', itens: 'Serviços', item: 'serviço', ficha: 'O que o serviço gasta',
-      campos: ['minutos', 'comissaoProf', 'precoHoje'], rotulos: { minutos: 'Duração (min)', comissaoProf: 'Comissão do barbeiro (%)' },
+    barbearia: { insumos: 'Insumos', insumo: 'insumo', rende: 'usos', itens: 'Serviços', item: 'serviço', medida: 'uso',
+      pergunta: 'Qual é o serviço?', exemplo: 'Ex.: corte e barba', oque: 'O que você gasta nele?', base: 'Conte 1 atendimento.',
+      campos: ['minutos', 'comissaoProf', 'precoHoje'], rotulos: { minutos: 'Quanto tempo dura? (minutos)', comissaoProf: 'Comissão do barbeiro (%)' },
       desc: 'Preço pela hora da cadeira' },
-    beleza: { insumos: 'Materiais', insumo: 'material', rende: 'atendimentos', itens: 'Serviços', item: 'serviço', ficha: 'O que o serviço usa',
-      campos: ['categoria', 'minutos', 'precoHoje'], rotulos: { minutos: 'Duração (min)' }, desc: 'Unhas, cílios, estética' },
-    vendas_online: { semInsumos: true, itens: 'Produtos', item: 'produto', campos: ['custoDireto', 'emb', 'outros', 'margem', 'precoHoje'],
+    beleza: { insumos: 'Materiais', insumo: 'material', rende: 'atendimentos', itens: 'Serviços', item: 'serviço', medida: 'uso',
+      pergunta: 'Qual é o serviço?', exemplo: 'Ex.: manicure', oque: 'O que você gasta nele?', base: 'Conte 1 atendimento.',
+      campos: ['minutos', 'categoria', 'precoHoje'], rotulos: { minutos: 'Quanto tempo dura? (minutos)' }, desc: 'Unhas, cílios, estética' },
+    vendas_online: { semInsumos: true, itens: 'Produtos', item: 'produto', pergunta: 'Qual é o produto?', exemplo: 'Ex.: capinha de celular',
+      campos: ['custoDireto', 'emb', 'outros', 'margem', 'precoHoje'],
       rotulos: { outros: 'Frete, anúncio e outros por venda (R$)', margem: 'Margem desejada (%)' }, desc: 'Shopee, Mercado Livre e outros' },
-    outro: { insumos: 'Insumos', insumo: 'insumo', rende: 'usos', itens: 'Produtos e serviços', item: 'item', ficha: 'O que entra',
+    outro: { insumos: 'Insumos', insumo: 'insumo', rende: 'usos', itens: 'Produtos e serviços', item: 'item',
+      pergunta: 'O que você vende?', exemplo: 'Ex.: vela aromática', oque: 'O que entra nele?', base: '',
       campos: ['custoDireto', 'rende', 'porVenda', 'minutos', 'emb', 'outros', 'precoHoje'], rotulos: {}, desc: 'Monte do seu jeito' }
   };
   var PCT = { comissaoProf: 1, margem: 1 };
@@ -58,7 +66,7 @@
     guardarLocal(); agendarEnvio(700);
   }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  function modelo(id) { return clone(id === 'outro' ? OUTRO : MG_SEGMENTOS.filter(function (s) { return s.id === id; })[0]); }
+  function modelo(id) { return id === 'outro' ? clone(OUTRO) : MGComArvore(MG_SEGMENTOS.filter(function (s) { return s.id === id; })[0]); }
   function seg() { return estado.dados[estado.atual]; }
   function termos() { return TERMOS[estado.atual] || TERMOS.outro; }
   function rotulo(c) { return termos().rotulos[c] || ROTULOS[c]; }
@@ -74,6 +82,7 @@
   }
   function brl(v) { return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
   function nfmt(v) { return v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 4, useGrouping: false }); }
+  function dfmt(v) { return v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false }); }   // dinheiro dentro de campo: 9,90
   function pfmt(v) { return v == null || v === '' ? '' : nfmt(Math.round(Number(v) * 10000) / 100); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function $(sel, el) { return (el || document).querySelector(sel); }
@@ -131,36 +140,37 @@
     });
   }
 
-  // ---------- preços ----------
+  // ---------- preços: um canal por vez, um preço por item ----------
+  function canalVisto(s) { var c = (estado.canalVisto || {})[estado.atual] || 0; return c < s.canais.length ? c : 0; }
   function telaPrecos() {
-    var s = seg(), t = termos();
-    var html = '<h1>' + esc(t.itens) + '</h1><p class="sub">Preço sugerido em cada canal, já com taxas e a sua margem, arredondado para ,90. Toque para editar.</p>';
-    if (!s.itens.length) html += '<div class="card vazio">Nenhum ' + esc(t.item) + ' ainda.</div>';
+    var s = seg(), t = termos(), ci = canalVisto(s), cn = s.canais[ci];
+    var html = '<h1>' + esc(t.itens) + '</h1>' + (s.canais.length > 1 ? '<p class="sub">Onde você vai vender?</p><div class="canais-vista">' + s.canais.map(function (c, i) {
+      return '<button data-ver="' + i + '" class="' + (i === ci ? 'on' : '') + '" aria-pressed="' + (i === ci) + '">' + esc(c.nome) + '</button>';
+    }).join('') + '</div>' : '');
+    if (!s.itens.length) html += '<div class="card vazio">Toque em + Novo ' + esc(t.item) + ' para começar.</div>';
     s.itens.forEach(function (it, i) {
-      var c = M.custos(s, it);
-      var linhas = '', escondidos = 0, primeiro = null;
-      s.canais.forEach(function (cn) {
-        var r = M.preco(s, it, cn);
-        if (r.viavel && r.foraDaFaixa) { escondidos++; return; }
-        if (!primeiro) primeiro = r;
-        linhas += '<tr><td>' + esc(cn.nome) + '</td>' + (r.viavel
-          ? '<td class="p">' + brl(r.preco) + '<span class="l">sobra ' + brl(r.lucro) + '</span><span class="m">mínimo ' + brl(r.minimo) + '</span></td>'
-          : '<td class="inviavel">taxas e margem passam de 100%</td>') + '</tr>';
-      });
-      var hoje = avisoHoje(s, it);
-      var hora = '';
-      if (primeiro && primeiro.precoHora != null) {
-        hora = '<div class="hora">Cada hora de agenda neste ' + esc(t.item) + ': preço de ' + brl(primeiro.precoHora) + ', sobra ' + brl(primeiro.sobraHora) + '</div>';
+      var c = M.custos(s, it), r = M.preco(s, it, cn), dir, sub = '';
+      if (semCusto(it, c)) { dir = ''; sub = 'Falta dizer o que vai nele. Toque para montar.'; }
+      else if (!r.viavel) { dir = '<span class="nao">não fecha</span>'; sub = 'As taxas e a margem deste canal passam de 100%.'; }
+      else if (r.foraDaFaixa) { dir = ''; sub = 'Este canal não serve para o preço deste ' + t.item + '.'; }
+      else {
+        dir = brl(r.preco) + '<small>sobra ' + brl(r.lucro) + '</small>';
+        sub = 'custo ' + brl(r.custoVenda) + (it.porVenda > 1 ? ', ' + nfmt(it.porVenda) + ' unidades' : '') + (r.precoHora != null ? ', ' + brl(r.precoHora) + ' por hora' : '');
       }
-      html += '<div class="card toque" data-item="' + i + '"><div class="item-top"><b>' + esc(it.nome) + '</b><small>custo ' +
-        brl(c.base) + (it.porVenda > 1 ? ' por venda' : '') + '</small></div><table class="precos">' + linhas + '</table>' +
-        (escondidos ? '<div class="escondidos">' + escondidos + ' canais com faixa de preço que não serve a este ' + esc(t.item) + ' ficaram de fora.</div>' : '') +
-        hora + hoje + '</div>';
+      html += '<div class="card toque" data-item="' + i + '"><div class="linha-preco"><div><b>' + esc(it.nome) + '</b><span>' + esc(sub) + '</span></div><div class="preco">' + dir + '</div></div>' +
+        (semCusto(it, c) ? '' : avisoHoje(s, it)) + '</div>';
     });
-    html += '<button class="btn-cheio btn-linha" id="novo-item">Adicionar ' + esc(t.item) + '</button>';
+    html += '<button class="btn-cheio mais" id="novo-item">+ Novo ' + esc(t.item) + '</button>';
     $('#tela').innerHTML = html;
+    $$('[data-ver]').forEach(function (b) {
+      b.onclick = function () {
+        var rolou = $('.canais-vista').scrollLeft;
+        estado.canalVisto = estado.canalVisto || {}; estado.canalVisto[estado.atual] = +b.getAttribute('data-ver');
+        guardarLocal(); pintar(); $('.canais-vista').scrollLeft = rolou;
+      };
+    });
     $$('[data-item]').forEach(function (el) { el.onclick = function () { folhaItem(+el.getAttribute('data-item')); }; });
-    $('#novo-item').onclick = function () { folhaItem(-1); };
+    $('#novo-item').onclick = camadaNovoItem;
   }
 
   // "Você cobra R$ X; o certo é R$ Y", no canal em que ela cobra esse preço.
@@ -170,7 +180,7 @@
     var cn = s.canais[ci], r = M.preco(s, it, cn);
     if (!r.viavel) return '';
     var cls = r.alertaHoje === 'abaixo do custo' ? 'mal' : (r.alertaHoje === 'ok' ? '' : 'meio');
-    var txt = r.alertaHoje === 'ok' ? 'está no preço certo ou acima' : (r.alertaHoje === 'abaixo do custo' ? 'abaixo do custo: cada venda dá prejuízo' : 'abaixo do sugerido');
+    var txt = r.alertaHoje === 'ok' ? 'está no preço certo ou acima' : (r.alertaHoje === 'abaixo do custo' ? 'abaixo do custo: ' + (r.sobraHoje + r.partes.maoDeObra / (+it.rende || 1) * (+it.porVenda || 1) >= 0 ? 'não paga a sua hora inteira' : 'cada venda dá prejuízo') : 'abaixo do sugerido');
     return '<div class="hoje ' + cls + '">Você cobra ' + brl(it.precoHoje) + (s.canais.length > 1 ? ' (' + esc(cn.nome) + ')' : '') +
       '; o certo é ' + brl(r.preco) + '. ' + txt.charAt(0).toUpperCase() + txt.slice(1) + '. Sobra hoje: ' + brl(r.sobraHoje) + ' por venda.</div>';
   }
@@ -180,111 +190,402 @@
       '<input type="text" id="' + id + '" value="' + esc(val) + '" inputmode="' + (/^(f_nome|f_cat|f_compra|f_obs)/.test(id) ? 'text' : 'decimal') + '">';
   }
 
-  function folhaItem(idx) {
-    var s = seg(), t = termos();
-    var it = idx >= 0 ? clone(s.itens[idx]) : { nome: '', rende: 1, porVenda: 1, minutos: 0, emb: 0, embEntrega: 0, custoDireto: 0, outros: 0, comissaoProf: 0, margem: null, precoHoje: null, ficha: [] };
-    var html = '<div class="folha-topo"><h2>' + (idx >= 0 ? 'Editar ' : 'Novo ') + esc(t.item) + '</h2><button class="btn-mini" data-fechar>Fechar</button></div>' +
-      campoTexto('f_nome', 'Nome', it.nome);
-    t.campos.forEach(function (c) {
-      if (c === 'categoria') { html += campoTexto('f_cat', rotulo(c), it.categoria || ''); return; }
-      var v = PCT[c] ? (it[c] == null ? '' : pfmt(it[c])) : (c === 'precoHoje' && it[c] == null ? '' : nfmt(it[c]));
-      var dica = c === 'margem' ? 'vazio = a margem do canal' : (c === 'precoHoje' ? 'opcional' : '');
-      html += campoTexto('f_' + c, rotulo(c), v, dica);
-      if (c === 'precoHoje' && s.canais.length > 1) {
-        html += '<label for="f_canalHoje">Esse preço é cobrado em</label><select id="f_canalHoje">' + s.canais.map(function (cn, ci) {
-          return '<option value="' + ci + '"' + ((+it.canalHoje || 0) === ci ? ' selected' : '') + '>' + esc(cn.nome) + '</option>';
-        }).join('') + '</select>';
-      }
+  // ---------- camadas: uma tela por cima da outra, sem perder o que está embaixo ----------
+  function camada(html) {
+    var d = document.createElement('div'); d.className = 'folha camada'; d.setAttribute('role', 'dialog');
+    d.innerHTML = '<div class="folha-in">' + html + '</div>';
+    document.body.appendChild(d); document.body.style.overflow = 'hidden';
+    return d;
+  }
+  function tirarCamada(d) {
+    d.remove();
+    if (!temFolha()) { document.body.style.overflow = ''; setTimeout(depoisDaFolha, 0); }
+  }
+  function temFolha() { return !$('#folha').hidden || !!$('.camada'); }
+  function topoFolha(titulo) { return '<div class="folha-topo"><h2>' + esc(titulo) + '</h2><button class="btn-mini" data-fechar>Fechar</button></div>'; }
+  var sequencia = 0;
+  function campoC(nome, rot, val, dica, texto) {
+    var id = 'c' + (++sequencia);
+    return '<div><label for="' + id + '">' + esc(rot) + (dica ? ' <small>' + esc(dica) + '</small>' : '') + '</label><input type="text" id="' + id + '" data-c="' + nome +
+      '" value="' + esc(val) + '" inputmode="' + (texto ? 'text' : 'decimal') + '" autocomplete="off"></div>';
+  }
+  function campoMedida(atual, lista) {
+    var id = 'c' + (++sequencia);
+    return '<div><label for="' + id + '">Medida</label><select id="' + id + '" data-c="medida">' + lista.map(function (m) {
+      return '<option value="' + m[0] + '"' + (m[0] === atual ? ' selected' : '') + '>' + esc(m[1]) + '</option>';
+    }).join('') + '</select></div>';
+  }
+  function erroEm(cam, frase) {
+    var el = $('.erro', cam);
+    if (!frase) { if (el) el.remove(); return false; }
+    if (!el) { el = document.createElement('p'); el.className = 'erro'; el.setAttribute('role', 'alert'); $('.folha-acoes', cam).before(el); }
+    el.textContent = frase; el.scrollIntoView({ block: 'center' });
+    return true;
+  }
+  function semAcento(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+  function repetido(lista, idx, nome, oQue) {
+    var antes = idx >= 0 ? semAcento(lista[idx].nome) : null, n = semAcento(nome);
+    return n !== antes && lista.some(function (x, i) { return i !== idx && semAcento(x.nome) === n; }) ? 'Já existe ' + oQue + ' com esse nome.' : '';
+  }
+  function maiuscula(s) { s = String(s || '').trim(); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function brlFino(v) { return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: v > 0 && v < 1 ? 4 : 2 }); }
+  function preparos(s) { return s.preparos || []; }
+  function porId(lista, id) { return lista.filter(function (x) { return x.id === id; })[0]; }
+  function preparosCom(s, insumo) { return preparos(s).filter(function (p) { return p.ficha.some(function (l) { return l.insumo === insumo; }); }); }
+  // Itens que usam um insumo (direto ou por dentro de um preparo) ou um preparo.
+  function itensCom(s, tipo, id) {
+    var ps = tipo === 'preparo' ? [id] : preparosCom(s, id).map(function (p) { return p.id; });
+    return s.itens.filter(function (it) {
+      return (it.ficha || []).some(function (l) { return (tipo === 'insumo' && l.insumo === id) || (l.preparo && ps.indexOf(l.preparo) >= 0); });
     });
-    if (!t.semInsumos) {
-      html += '<div class="ficha-topo"><h2>' + esc(t.ficha) + '</h2><span><button class="btn-mini" data-escala="2">Receita x2</button> ' +
-        '<button class="btn-mini" data-escala="0.5">Pela metade</button></span></div><p class="sub" id="nota-escala" hidden></p>' +
-        '<div id="ficha"></div><button class="btn-mini" id="add-linha" style="margin-top:8px">Adicionar ' + esc(t.insumo) + '</button>';
-    }
-    html += '<h2>A conta</h2><div class="resumo" id="prev"></div><div class="folha-acoes">' +
-      (idx >= 0 ? '<button class="btn-perigo" id="excluir">Excluir</button><button id="duplicar">Duplicar</button>' : '') +
-      '<button class="btn-cheio" id="salvar">Salvar</button></div>';
-    abrirFolha(html);
+  }
+  function quantos(n, um) { return n + ' ' + (n === 1 ? um : (um === 'receita' ? 'receitas' : plural(um))); }
+  function precosDe(s, itens) { return itens.map(function (it) { return s.canais.map(function (cn) { return M.preco(s, it, cn); }); }); }
 
-    function lerForm() {
-      it.nome = $('#f_nome').value.trim();
-      t.campos.forEach(function (c) {
-        if (c === 'categoria') { it.categoria = $('#f_cat').value.trim(); return; }
-        var raw = $('#f_' + c).value.trim();
-        if ((c === 'margem' || c === 'precoHoje') && raw === '') { it[c] = null; return; }
-        it[c] = PCT[c] ? num(raw) / 100 : num(raw);
-      });
-      if ($('#f_canalHoje')) it.canalHoje = +$('#f_canalHoje').value;
-      $$('.ficha-linha').forEach(function (l, i) {
-        it.ficha[i].insumo = $('select', l).value;
-        it.ficha[i].qtd = num($('input', l).value);
-      });
+  // ---------- medidas: guarda em g, ml ou unidade; quem compra escolhe kg e litro ----------
+  var MEDE = { g: 'g', ml: 'ml', unidade: 'un', 'porção': 'porção', receita: 'receita' };
+  function un(x) { return x && MEDE[x.medida] || ''; }
+  function fina(m) { return m === 'g' || m === 'ml'; }
+  function paraGuardar(q, m) { return m === 'kg' ? [q * 1000, 'g'] : (m === 'litro' ? [q * 1000, 'ml'] : [q, m]); }
+  function paraMostrar(q, m) { return fina(m) && q >= 1000 ? [q / 1000, m === 'g' ? 'kg' : 'litro'] : [q, m]; }
+  // O que muda a cada toque no + e no -.
+  function passoDe(x, q, sobe) {
+    if (x && fina(x.medida)) { var p = sobe ? (q < 100 ? 10 : (q < 1000 ? 50 : 100)) : (q <= 100 ? 10 : (q <= 1000 ? 50 : 100)); return Math.max(sobe ? p : 5, q + (sobe ? p : -p)); }
+    if (sobe) return q < 1 ? Math.min(1, q * 2) : q + 1;
+    return q > 1 ? Math.max(0.5, q - 1) : Math.max(0.25, q / 2);
+  }
+  // Em g e ml a quantidade começa em branco: um número já posto passaria sem ninguém reparar e o preço sairia errado.
+  function faltaQtd(d) {
+    var s = seg(), l = (d.ficha || []).filter(function (y) { return !(y.qtd > 0); })[0], x = l && acharChave(s, chaveDe(l));
+    return l ? 'Diga quanto vai de ' + (x ? x.nome : 'cada um') + '.' : '';
+  }
+  function acharChave(s, k) { k = k.split(':'); return porId(k[0] === 'preparo' ? preparos(s) : s.insumos, k.slice(1).join(':')); }
+  function chaveDe(l) { return l.preparo ? 'preparo:' + l.preparo : 'insumo:' + l.insumo; }
+  function porNaFicha(ficha, k) {
+    var x = acharChave(seg(), k), l = { qtd: x && fina(x.medida) ? 0 : 1 }, tipo = k.split(':')[0];
+    l[tipo] = x.id;
+    if (tipo === 'preparo') ficha.splice(ficha.filter(function (y) { return y.preparo; }).length, 0, l); else ficha.push(l);
+  }
+
+  // ---------- escolher o que vai: uma lista só, com busca. Não achou, cadastra ali mesmo ----------
+  function escolha(caixa, marcados, o) {
+    var s = seg(), t = termos(), comPreparo = !o.ehPreparo && !!t.preparo;
+    caixa.innerHTML = '<input type="text" data-c="busca" placeholder="Buscar" aria-label="Buscar" autocomplete="off"><div class="escolhidos"></div><div class="lista-escolha"></div>';
+    var busca = $('[data-c=busca]', caixa);
+    function linha(tipo, x) {
+      var k = tipo + ':' + x.id, ja = (o.jaTem || []).indexOf(k) >= 0, on = marcados.indexOf(k) >= 0;
+      return '<button class="op' + (on ? ' on' : '') + '" data-op="' + esc(k) + '"' + (ja ? ' disabled' : '') + ' aria-pressed="' + on + '"><span>' + esc(x.nome) + (ja ? '<small>já está aqui</small>' : (tipo === 'preparo' ? '' : '<small>' + esc(x.compra ? x.compra + ' por ' : '') + brl(x.preco) + '</small>')) + '</span><i class="bola"></i></button>';
     }
-    function pintarFicha() {
-      if (t.semInsumos) return;
-      var porId = {}; s.insumos.forEach(function (x) { porId[x.id] = x; });
-      $('#ficha').innerHTML = it.ficha.length ? it.ficha.map(function (l, i) {
-        var opts = s.insumos.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === l.insumo ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('');
-        var cu = porId[l.insumo] ? M.custoUso(porId[l.insumo]) * l.qtd : 0;
-        return '<div class="ficha-linha" data-l="' + i + '"><select>' + opts + '</select><input type="text" inputmode="decimal" value="' + nfmt(l.qtd) +
-          '" aria-label="Quantidade"><button class="x" data-tira="' + i + '" aria-label="Tirar">x</button><div class="ficha-custo">' +
-          nfmt(l.qtd) + ' x ' + brl(porId[l.insumo] ? M.custoUso(porId[l.insumo]) : 0) + ' = ' + brl(cu) + '</div></div>';
-      }).join('') : '<p class="sub">Nenhum ' + esc(t.insumo) + ' ainda. Cadastre na aba ' + esc(t.insumos) + ' e adicione aqui.</p>';
+    function cadastrar(nome) {
+      return '<div class="criar"><p>' + (nome ? '<b>' + esc(nome) + '</b> ainda não está na sua lista.' : 'Não achou? Cadastre aqui.') + '</p><div><button data-muda data-cria="insumo">' +
+        (comPreparo ? 'Eu compro' : 'Cadastrar') + '</button>' + (comPreparo ? '<button data-muda data-cria="preparo">Eu faço</button>' : '') + '</div></div>';
     }
-    function previa() {
-      lerForm();
-      var porId = {}; s.insumos.forEach(function (x) { porId[x.id] = x; });
-      $$('.ficha-linha').forEach(function (l, i) {
-        var x = porId[it.ficha[i].insumo], cu = x ? M.custoUso(x) : 0;
-        $('.ficha-custo', l).textContent = nfmt(it.ficha[i].qtd) + ' x ' + brl(cu) + ' = ' + brl(cu * it.ficha[i].qtd);
+    function pintarLista() {
+      var b = semAcento(busca.value);
+      function serve(x) { return semAcento(x.nome).indexOf(b) >= 0; }
+      var ps = comPreparo ? preparos(s).filter(serve) : [], is = s.insumos.filter(serve);
+      var igual = b && ps.concat(is).some(function (x) { return semAcento(x.nome) === b; });
+      $('.escolhidos', caixa).innerHTML = marcados.map(function (k) { return '<button data-tirar="' + esc(k) + '" aria-label="Tirar ' + esc(acharChave(s, k).nome) + '">' + esc(acharChave(s, k).nome) + '<i>x</i></button>'; }).join('');
+      $('.lista-escolha', caixa).innerHTML = (b && !igual ? cadastrar(maiuscula(busca.value)) : '') +
+        (ps.length ? '<h3>Você faz</h3>' + ps.map(function (x) { return linha('preparo', x); }).join('') : '') +
+        (is.length ? (ps.length || comPreparo ? '<h3>Você compra</h3>' : '') + is.map(function (x) { return linha('insumo', x); }).join('') : '') + (b ? '' : cadastrar(''));
+      o.mudou(marcados.length);
+    }
+    busca.oninput = function (e) { e.stopPropagation(); pintarLista(); };
+    caixa.onclick = function (e) {
+      var op = e.target.closest('[data-op],[data-tirar]'), cria = e.target.closest('[data-cria]');
+      if (op) {
+        var k = op.getAttribute('data-op') || op.getAttribute('data-tirar'), i = marcados.indexOf(k);
+        if (i >= 0) marcados.splice(i, 1); else { marcados.push(k); if (busca.value) busca.value = ''; }
+        pintarLista();
+      } else if (cria) {
+        var tipo = cria.getAttribute('data-cria');
+        (tipo === 'preparo' ? camadaPreparo : camadaInsumo)(-1, { nome: maiuscula(busca.value), volta: function (novo) { if (novo) { marcados.push(tipo + ':' + novo.id); busca.value = ''; } pintarLista(); } });
+      }
+    };
+    pintarLista();
+  }
+  function camadaEscolha(ficha, ehPreparo, pronto) {
+    var marcados = [], cam = camada(topoFolha('O que mais vai aqui?') + '<div data-lista></div><div class="folha-acoes"><button class="btn-cheio" data-ok disabled>Marque na lista</button></div>');
+    escolha($('[data-lista]', cam), marcados, { ehPreparo: ehPreparo, jaTem: ficha.map(chaveDe), mudou: function (n) {
+      var ok = $('[data-ok]', cam); ok.disabled = !n; ok.textContent = n ? 'Adicionar (' + n + ')' : 'Marque na lista';
+    } });
+    cam.onclick = function (e) {
+      if (e.target === cam || e.target.closest('[data-fechar]')) return tirarCamada(cam);
+      if (e.target.closest('[data-ok]')) { tirarCamada(cam); pronto(marcados); }
+    };
+  }
+
+  // ---------- árvore: o que compõe um item ou um preparo, com a quantidade de cada um ----------
+  function montarArvore(caixa, dono, ehPreparo, mudou) {
+    var s = seg(), t = termos(), abertos = {};
+    dono.ficha = dono.ficha || [];
+    function oDaLinha(l) { return l.preparo ? porId(preparos(s), l.preparo) : porId(s.insumos, l.insumo); }
+    function folhinha(nome, sub, v) { return '<div class="folhinha"><span>' + esc(nome) + '<small>' + esc(sub) + '</small></span><b>' + brl(v) + '</b></div>'; }
+    function galho(p, qtd) {
+      var parte = qtd / (p.rende || 1);
+      return p.ficha.map(function (l) {
+        var x = porId(s.insumos, l.insumo), q = l.qtd * parte;
+        return x ? folhinha(x.nome, un(x) ? nfmt(q) + ' ' + un(x) : nfmt(q) + ' x ' + brlFino(M.custoUso(x)), q * M.custoUso(x)) : '';
+      }).join('') + (+p.minutos ? folhinha('Tempo para fazer', nfmt(p.minutos * parte) + ' min', p.minutos * parte / 60 * M.valorHora(s)) : '');
+    }
+    function pintarNos() {
+      caixa.innerHTML = '<div class="arvore"><div class="raiz"><b><span data-raiz></span><small data-inteira hidden>custo da receita inteira</small></b><span data-total></span></div>' +
+        dono.ficha.map(function (l, i) {
+          var x = oDaLinha(l), p = l.preparo && x, nome = x ? x.nome : 'Apagado';
+          return '<div class="no' + (p ? ' no-preparo' : '') + '"><div class="no-linha"><button class="no-nome" ' + (p ? 'data-abre="' + i + '" aria-expanded="' + !!abertos[l.preparo] + '"' : 'data-insumo="' + i + '"') + '>' +
+            (p ? '<i class="seta' + (abertos[l.preparo] ? ' aberta' : '') + '"></i>' : '') + esc(nome) + '</button><span class="no-custo" data-custo="' + i + '"></span>' +
+            '<div class="qt"><button data-menos="' + i + '" aria-label="Menos ' + esc(nome) + '">-</button><input type="text" inputmode="decimal" data-qtd="' + i + '" value="' + (l.qtd ? nfmt(l.qtd) : '') + '" placeholder="0" aria-label="Quantidade de ' + esc(nome) + '">' +
+            '<button data-mais="' + i + '" aria-label="Mais ' + esc(nome) + '">+</button><span class="un">' + esc(un(x)) + '</span></div><button class="x" data-tira="' + i + '" aria-label="Tirar ' + esc(nome) + '">tirar</button></div>' +
+            (p && abertos[l.preparo] ? '<div class="galho"><div data-galho="' + i + '"></div><button class="btn-mini" data-edita="' + i + '">Mudar esta receita</button></div>' : '') + '</div>';
+        }).join('') +
+        '<div class="no fixo" data-tempo hidden><div class="no-linha"><span class="no-nome">Seu tempo<small></small></span><span class="no-custo"></span></div></div>' +
+        '<div class="no fixo" data-direto hidden><div class="no-linha"><span class="no-nome">Custo do produto</span><span class="no-custo"></span></div></div></div>' +
+        '<button class="btn-linha soma" data-muda data-soma>+ Adicionar</button>';
+      contas();
+    }
+    // Atualiza só os valores, sem redesenhar: quem está digitando não perde o campo.
+    function contas() {
+      var tempo = (+dono.minutos || 0) / 60 * M.valorHora(s), direto = +dono.custoDireto || 0, total = tempo + direto;
+      dono.ficha.forEach(function (l, i) {
+        var c = M.custoLinha(s, l) * l.qtd; total += c;
+        $('[data-custo="' + i + '"]', caixa).textContent = brl(c);
+        var g = $('[data-galho="' + i + '"]', caixa); if (g) g.innerHTML = galho(porId(preparos(s), l.preparo), l.qtd);
       });
-      var c = M.custos(s, it), vh = M.valorHora(s);
-      var conta = (t.semInsumos ? '' : esc(t.ficha) + ': <b>' + brl(c.ficha) + '</b><br>') +
-        (+it.custoDireto ? 'Custo do produto: <b>' + brl(it.custoDireto) + '</b><br>' : '') +
-        (c.maoDeObra ? 'Tempo de trabalho: <b>' + brl(c.maoDeObra) + '</b> (' + nfmt(it.minutos) + ' min a ' + brl(vh) + ' a hora)<br>' : '') +
-        (+it.rende > 1 ? 'Dividido pelo rendimento (' + nfmt(it.rende) + '): <b>' + brl(c.unidade) + '</b> a unidade<br>' : '') +
-        (+it.porVenda > 1 ? 'Vezes ' + nfmt(it.porVenda) + ' unidades por venda<br>' : '') +
-        'Custo ' + (+it.porVenda > 1 ? 'por venda' : 'do ' + esc(t.item)) + ': <b>' + brl(c.base) + '</b>';
-      var canais = s.canais.map(function (cn) {
-        var r = M.preco(s, it, cn);
-        if (r.viavel && r.foraDaFaixa) return null;
-        if (!r.viavel) return '<div class="conta-canal"><b>' + esc(cn.nome) + '</b><br>taxas e margem passam de 100%</div>';
-        var extra = r.partes.emb + r.partes.outros + r.partes.taxaFixa;
-        return '<div class="conta-canal"><b>' + esc(cn.nome) + '</b><br>' +
-          (extra ? 'Com embalagem, outros e taxa fixa: ' + brl(r.custoVenda) + '<br>' : '') +
-          'Taxas ' + pfmt(r.taxas) + '% e margem ' + pfmt(r.margem) + '%<br>' +
-          'Mínimo sem prejuízo: <b>' + brl(r.minimo) + '</b>. Sugerido: <b>' + brl(r.preco) + '</b>. Sobra: <b>' + brl(r.lucro) + '</b>' +
-          (r.precoHora != null ? '<br>Por hora de agenda: preço ' + brl(r.precoHora) + ', sobra ' + brl(r.sobraHora) : '') + '</div>';
-      }).filter(Boolean).slice(0, 8).join('');
-      $('#prev').innerHTML = conta + (canais || '<div class="conta-canal">Sem canal viável.</div>') + avisoHoje(s, it);
+      var nt = $('[data-tempo]', caixa), nd = $('[data-direto]', caixa);
+      nt.hidden = !tempo; $('small', nt).textContent = nfmt(dono.minutos) + ' min a ' + brl(M.valorHora(s)) + ' a hora'; $('.no-custo', nt).textContent = brl(tempo);
+      nd.hidden = !direto; $('.no-custo', nd).textContent = brl(direto);
+      $('[data-raiz]', caixa).textContent = dono.nome || (ehPreparo ? 'Total' : 'Novo ' + t.item); $('[data-total]', caixa).textContent = brl(total);
+      $('[data-inteira]', caixa).hidden = !(+dono.rende > 1);
     }
-    pintarFicha(); previa();
+    function ler() { $$('[data-qtd]', caixa).forEach(function (el) { dono.ficha[+el.getAttribute('data-qtd')].qtd = num(el.value); }); }
+    caixa.onclick = function (e) {
+      function pega(a) { var b = e.target.closest('[' + a + ']'); return b ? b.getAttribute(a) : null; }
+      var v, sobe;
+      if ((v = pega('data-mais')) != null || (v = pega('data-menos')) != null) {
+        sobe = pega('data-mais') != null; ler(); var l = dono.ficha[+v]; l.qtd = passoDe(oDaLinha(l), l.qtd, sobe);
+        $('[data-qtd="' + v + '"]', caixa).value = nfmt(l.qtd); contas(); mudou();
+      }
+      else if ((v = pega('data-tira')) != null) { ler(); dono.ficha.splice(+v, 1); pintarNos(); mudou(); }
+      else if ((v = pega('data-abre')) != null) { ler(); var id = dono.ficha[+v].preparo; abertos[id] = !abertos[id]; pintarNos(); }
+      else if ((v = pega('data-edita')) != null) { ler(); camadaPreparo(preparos(s).indexOf(porId(preparos(s), dono.ficha[+v].preparo)), { volta: volta }); }
+      else if ((v = pega('data-insumo')) != null) { ler(); var x = s.insumos.indexOf(porId(s.insumos, dono.ficha[+v].insumo)); if (x >= 0) camadaInsumo(x, { volta: volta }); }
+      else if (pega('data-soma') != null) { ler(); camadaEscolha(dono.ficha, ehPreparo, function (ks) { ks.forEach(function (k) { porNaFicha(dono.ficha, k); }); volta(); }); }
+    };
+    // Voltou de uma camada: alguém pode ter apagado um preparo ou insumo que estava aqui.
+    function volta() { dono.ficha = dono.ficha.filter(oDaLinha); pintarNos(); mudou(); }
+    pintarNos();
+    return { ler: ler, contas: contas, pintar: pintarNos };
+  }
+
+  // ---------- perguntas do item (rende, tempo, embalagem...), iguais no cadastro e na edição ----------
+  var ATALHOS = { porVenda: [[1, 'Unidade'], [25, '25'], [50, '50'], [100, 'Cento']], minutos: [[15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']] };
+  var OPCIONAL = { precoHoje: 'se já vende', margem: 'vazio = a margem do canal', categoria: 'se quiser' };
+  function camposItem(it) {
+    var s = seg();
+    return termos().campos.map(function (c) {
+      var vazio = it[c] == null || (it[c] === 0 && c !== 'rende'), id = 'f_' + c, dica = (termos().dicas || {})[c] || OPCIONAL[c];
+      var v = c === 'categoria' ? it[c] || '' : (vazio ? '' : (PCT[c] ? pfmt(it[c]) : nfmt(it[c])));
+      return '<div class="pergunta"><label for="' + id + '">' + esc(rotulo(c)) + (dica ? ' <small>' + dica + '</small>' : '') + '</label>' +
+        (ATALHOS[c] ? '<div class="atalhos">' + ATALHOS[c].map(function (a) { return '<button type="button" data-poe="' + a[0] + '" class="' + (+it[c] === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>' : '') +
+        '<input type="text" id="' + id + '" data-f="' + c + '" value="' + esc(v) + '" placeholder="' + (c === 'rende' ? 'Ex.: 30' : (c === 'categoria' || dica ? '' : '0')) + '" inputmode="' + (c === 'categoria' ? 'text' : 'decimal') + '" autocomplete="off">' +
+        (c === 'precoHoje' && s.canais.length > 1 ? '<select id="f_canalHoje" aria-label="Onde você cobra esse preço"' + (vazio ? ' hidden' : '') + '>' + s.canais.map(function (cn, ci) {
+          return '<option value="' + ci + '"' + ((+it.canalHoje || 0) === ci ? ' selected' : '') + '>' + esc(cn.nome) + '</option>';
+        }).join('') + '</select>' : '') + '</div>';
+    }).join('');
+  }
+  function lerCampos(raiz, it) {
+    $$('[data-f]', raiz).forEach(function (el) {
+      var c = el.getAttribute('data-f'), v = el.value.trim();
+      if (c === 'categoria') it[c] = v;
+      else if (v === '' && (c === 'margem' || c === 'precoHoje' || c === 'rende')) it[c] = null;
+      else if (v === '' && c === 'porVenda') it[c] = 1;
+      else it[c] = PCT[c] ? num(v) / 100 : num(v);
+    });
+    var ch = $('#f_canalHoje', raiz); if (ch) { ch.hidden = it.precoHoje == null; it.canalHoje = +ch.value; }
+  }
+  function faltaRende(it) { return termos().campos.indexOf('rende') >= 0 && it.rende == null ? 'Diga quantos a receita rende.' : ''; }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-poe]'); if (!b) return;
+    var i = $('input', b.closest('.pergunta')); i.value = nfmt(+b.getAttribute('data-poe')); i.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  document.addEventListener('input', function (e) {
+    var p = e.target.closest && e.target.closest('.pergunta');
+    if (p) $$('[data-poe]', p).forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-poe') === num(e.target.value)); });
+  });
+  // Tocou num campo de número: já marca o que está lá, para digitar por cima.
+  document.addEventListener('focusin', function (e) {
+    if (e.target.matches('input[inputmode=decimal]')) setTimeout(function () { try { e.target.setSelectionRange(0, e.target.value.length); } catch (x) {} }, 0);
+  });
+
+  // ---------- item novo: uma pergunta por tela ----------
+  function novoItem(nome) { return { nome: nome || '', rende: 1, porVenda: 1, minutos: 0, emb: 0, embEntrega: 0, custoDireto: 0, outros: 0, comissaoProf: 0, margem: null, precoHoje: null, ficha: [] }; }
+  function camadaNovoItem() {
+    var s = seg(), t = termos(), it = novoItem(''), k = 0, nota = '', arv = null, marcados = [];
+    if (t.receita) it.rende = null;
+    var passos = ['nome'].concat(t.semInsumos ? [] : ['oque', 'quanto'], ['dados', 'preco']);
+    var mods = estado.atual === 'outro' ? [] : modelo(estado.atual).itens.filter(function (m) { return !s.itens.some(function (x) { return semAcento(x.nome) === semAcento(m.nome); }); });
+    var cam = camada(''); cam.classList.add('passos');
+
+    function ir(p) { k = passos.indexOf(p); desenhar(); }
+    function desenhar() {
+      $('.folha-in', cam).innerHTML = '<div class="passo-topo">' + (k ? '<button class="btn-mini" data-volta>Voltar</button>' : '<span></span>') +
+        '<div class="trilho" role="img" aria-label="Passo ' + (k + 1) + ' de ' + passos.length + '">' + passos.map(function (p, i) { return '<i class="' + (i <= k ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+        '<button class="btn-mini" data-fechar>Fechar</button></div><div class="passo" data-passo="' + passos[k] + '"></div><div class="folha-acoes"><button class="btn-cheio" data-segue>Continuar</button></div>';
+      cam.oninput = null; arv = null;
+      ({ nome: passoNome, oque: passoOque, quanto: passoQuanto, dados: passoDados, preco: passoPreco })[passos[k]]($('.passo', cam), $('[data-segue]', cam));
+    }
+    function titulo(frase, sub) { return (it.nome && k ? '<p class="olho">' + esc(it.nome) + '</p>' : '') + '<h2>' + esc(frase) + '</h2>' + (sub ? '<p class="sub">' + esc(sub) + '</p>' : ''); }
+
+    function passoNome(c) {
+      c.innerHTML = titulo(t.pergunta) + '<input type="text" data-c="nome" aria-label="Nome" maxlength="80" autocomplete="off" placeholder="' + esc(t.exemplo) + '" value="' + esc(it.nome) + '"><div class="lista-escolha"></div>';
+      var campo = $('[data-c=nome]', c);
+      function parecido(x) {
+        var b = semAcento(campo.value), n = semAcento(x.nome);
+        return !b || n.indexOf(b) >= 0 || b.split(/\s+/).some(function (p) { return p.length > 3 && n.indexOf(p) >= 0; });
+      }
+      function grupo(frase, lista, at, todos) {
+        return lista.length ? '<h3>' + frase + '</h3>' + lista.map(function (x) { return '<button class="op" data-' + at + '="' + todos.indexOf(x) + '"><span>' + esc(x.nome) + '</span><i class="seta"></i></button>'; }).join('') : '';
+      }
+      function pintarLista() {
+        $('.lista-escolha', c).innerHTML = grupo('Receita pronta para ajustar', mods.filter(parecido), 'modelo', mods) + grupo('É parecido com um destes? Toque para copiar', s.itens.filter(parecido), 'copia', s.itens);
+        $('[data-segue]', cam).disabled = !campo.value.trim();
+      }
+      cam.oninput = function () { it.nome = maiuscula(campo.value); erroEm(cam, ''); pintarLista(); };
+      campo.onkeydown = function (e) { if (e.key === 'Enter' && campo.value.trim()) $('[data-segue]', cam).click(); };
+      pintarLista(); campo.focus();
+    }
+    function copiar(de, ehModelo) {
+      var nome = it.nome, igual = !nome || semAcento(de.nome).indexOf(semAcento(nome)) >= 0;
+      nome = igual ? de.nome + (ehModelo ? '' : ' (cópia)') : nome;
+      if (erroEm(cam, repetido(s.itens, -1, nome, 'um ' + t.item))) return;
+      it = ehModelo ? trazerModelo(s, de) : clone(de); it.nome = nome; it.precoHoje = null;
+      nota = ehModelo ? 'Receita de exemplo. Números de exemplo: faça a conta com os seus.' : 'Copiado de ' + de.nome + '. Troque só o que muda.';
+      ir(t.semInsumos ? 'dados' : 'quanto');
+    }
+    function passoOque(c, segue) {
+      marcados = it.ficha.map(chaveDe);
+      c.innerHTML = titulo(t.oque, t.marque || 'Marque tudo o que entra. A quantidade vem depois.') + '<div data-lista></div>';
+      escolha($('[data-lista]', c), marcados, { mudou: function (n) { segue.textContent = n ? 'Continuar (' + n + ')' : 'Pular'; } });
+    }
+    function passoQuanto(c) {
+      c.innerHTML = titulo('Quanto vai de cada?', t.base) + (nota ? '<p class="aviso">' + esc(nota) + '</p>' : '') + '<div data-arvore></div>';
+      arv = montarArvore($('[data-arvore]', c), it, false, function () {});
+      cam.oninput = function () { arv.ler(); arv.contas(); };
+    }
+    function passoDados(c) { c.innerHTML = titulo('Para fechar a conta') + camposItem(it); cam.oninput = function () { lerCampos(c, it); }; }
+    function passoPreco(c, segue) {
+      segue.textContent = 'Salvar'; segue.setAttribute('data-muda', '');
+      if (semCusto(it, M.custos(s, it))) { c.innerHTML = titulo('Falta o custo', 'Diga o que vai nele para o preço aparecer. Você também pode salvar e completar depois.'); return; }
+      c.innerHTML = titulo('Preço certo') + quadroPrecos(s, it, canalVisto(s));
+    }
+
+    function segue() {
+      var p = passos[k], c = $('.passo', cam);
+      if (p === 'nome') {
+        if (erroEm(cam, !it.nome ? 'Falta o nome.' : repetido(s.itens, -1, it.nome, 'um ' + t.item))) return;
+      } else if (p === 'oque') {
+        it.ficha = it.ficha.filter(function (l) { return marcados.indexOf(chaveDe(l)) >= 0; });
+        var tem = it.ficha.map(chaveDe); marcados.forEach(function (m) { if (tem.indexOf(m) < 0) porNaFicha(it.ficha, m); });
+        if (!it.ficha.length) return ir('dados');
+      } else if (p === 'quanto') { arv.ler(); if (erroEm(cam, faltaQtd(it) || V.item(it))) return; }
+      else if (p === 'dados') { lerCampos(c, it); if (erroEm(cam, faltaRende(it) || V.item(it))) return; }
+      else {
+        if (erroEm(cam, V.item(it) || cabe(-1, s.itens, 500))) return;
+        s.itens.push(it); gravar(); tirarCamada(cam); pintar(); recado(it.nome + ' está salvo.'); return;
+      }
+      k++; desenhar();
+    }
+    cam.onclick = function (e) {
+      var f = e.target.closest('[data-fechar]'), m = e.target.closest('[data-modelo]'), cp = e.target.closest('[data-copia]');
+      if (f) {
+        if ((it.nome || it.ficha.length) && !f.classList.contains('armado')) { f.classList.add('armado'); f.textContent = 'Descartar?'; return; }
+        return tirarCamada(cam);
+      }
+      if (e.target.closest('[data-volta]')) {
+        if (arv) arv.ler(); if (passos[k] === 'dados') lerCampos($('.passo', cam), it);
+        k -= passos[k] === 'dados' && !it.ficha.length && !t.semInsumos ? 2 : 1; return desenhar();
+      }
+      if (m) return copiar(mods[+m.getAttribute('data-modelo')], true);
+      if (cp) return copiar(s.itens[+cp.getAttribute('data-copia')], false);
+      if (e.target.closest('[data-segue]')) segue();
+    };
+    desenhar();
+  }
+  // Traz a receita do modelo ligando aos insumos e preparos que ela já tem; o que faltar entra com o número de exemplo.
+  function trazerModelo(s, item) {
+    var base = modelo(estado.atual), it = clone(item);
+    function meu(lista, x) {
+      var igual = lista.filter(function (y) { return semAcento(y.nome) === semAcento(x.nome) && (y.medida || '') === (x.medida || ''); })[0];
+      if (igual) return igual.id;
+      var novo = clone(x); novo.id = novoId(x.id.charAt(0));
+      if (novo.ficha) novo.ficha.forEach(function (l) { l.insumo = meu(s.insumos, porId(base.insumos, l.insumo)); });
+      lista.push(novo); return novo.id;
+    }
+    it.ficha.forEach(function (l) {
+      if (l.preparo) { s.preparos = s.preparos || []; l.preparo = meu(s.preparos, porId(base.preparos, l.preparo)); }
+      else l.insumo = meu(s.insumos, porId(base.insumos, l.insumo));
+    });
+    gravar();
+    return it;
+  }
+  function novoId(letra) { return letra + Date.now().toString(36) + (++sequencia).toString(36); }
+  function semCusto(it, c) { return !c.base && !+it.emb && !+it.embEntrega && !+it.outros; }
+
+  // O preço em destaque num canal e, embaixo, os outros canais.
+  function quadroPrecos(s, it, ci) {
+    var r = M.preco(s, it, s.canais[ci]), outros = '';
+    if (!r.viavel || r.foraDaFaixa) {
+      s.canais.some(function (cn, i) { var x = M.preco(s, it, cn); if (x.viavel && !x.foraDaFaixa) { ci = i; r = x; return true; } });
+    }
+    s.canais.forEach(function (cn, i) {
+      var x = M.preco(s, it, cn); if (i === ci || (x.viavel && x.foraDaFaixa)) return;
+      outros += '<div class="par"><span>' + esc(cn.nome) + '</span><b>' + (x.viavel ? brl(x.preco) + '<small>sobra ' + brl(x.lucro) + '</small>' : 'não fecha') + '</b></div>';
+    });
+    return (r.viavel && !r.foraDaFaixa ? '<div class="precao"><span>' + esc(s.canais[ci].nome) + '</span><b>' + brl(r.preco) + '</b><small>Sobra ' + brl(r.lucro) + (it.porVenda > 1 ? ' em cada ' + nfmt(it.porVenda) + ' unidades' : ' em cada venda') +
+      '. Abaixo de ' + brl(r.minimo) + (r.partes.maoDeObra > 0 ? ' não paga a sua hora inteira' : ' dá prejuízo') + '.</small></div>' : '<div class="precao"><span>As taxas e a margem passam de 100%. Ajuste em Canais.</span></div>') + avisoHoje(s, it) + (outros ? '<h3>Nos outros canais</h3>' + outros : '');
+  }
+
+  function folhaItem(idx) {
+    var s = seg(), t = termos(), it = clone(s.itens[idx]);
+    var html = topoFolha(it.nome) + campoTexto('f_nome', 'Nome', it.nome);
+    if (!t.semInsumos) {
+      html += '<h2>' + esc(t.oque) + '</h2><div id="ficha"></div>' + (t.receita ? '<details><summary>Fazer outra quantidade</summary><p class="sub">Muda tudo o que vai na receita e o quanto ela rende.</p><button class="btn-mini" data-escala="2">Dobrar</button> ' +
+        '<button class="btn-mini" data-escala="0.5">Pela metade</button><p class="sub" id="nota-escala" hidden></p></details>' : '');
+    }
+    html += '<h2>Para fechar a conta</h2>' + camposItem(it) + '<h2>Preço certo</h2><div id="prev"></div><div class="folha-acoes"><button class="btn-perigo" id="excluir">Excluir</button><button class="btn-cheio" id="salvar">Salvar</button></div>';
+    abrirFolha(html);
     var folha = $('#folha');
-    folha.oninput = function () { previa(); };
-    folha.onchange = function (e) { previa(); if (e.target.tagName === 'SELECT') { pintarFicha(); previa(); } };
+    var arv = t.semInsumos ? null : montarArvore($('#ficha'), it, false, function () { previa(); });
+    function lerForm() { it.nome = $('#f_nome').value.trim(); lerCampos(folha, it); if (arv) arv.ler(); }
+    function previa() {
+      lerForm(); if (arv) arv.contas();
+      var c = M.custos(s, it), aberta = $('#prev details') && $('#prev details').open;
+      if (semCusto(it, c)) { $('#prev').innerHTML = '<div class="resumo">Diga o que vai neste ' + esc(t.item) + ' e o preço aparece aqui.</div>'; return; }
+      var conta = (t.semInsumos ? '' : 'O que vai nele: <b>' + brl(c.ficha) + '</b><br>') +
+        (+it.custoDireto ? 'Custo do produto: <b>' + brl(it.custoDireto) + '</b><br>' : '') +
+        (c.maoDeObra ? 'Seu tempo: <b>' + brl(c.maoDeObra) + '</b> (' + nfmt(it.minutos) + ' min a ' + brl(M.valorHora(s)) + ' a hora)<br>' : '') +
+        (+it.rende > 1 ? 'Dividido por ' + nfmt(it.rende) + ': <b>' + brl(c.unidade) + '</b> cada<br>' : '') +
+        (+it.porVenda > 1 ? 'Vezes ' + nfmt(it.porVenda) + ' por venda<br>' : '') + 'Custo por venda: <b>' + brl(c.base) + '</b>' +
+        s.canais.map(function (cn) {
+          var r = M.preco(s, it, cn); if (!r.viavel || r.foraDaFaixa) return '';
+          return '<div class="conta-canal"><b>' + esc(cn.nome) + '</b><br>Com embalagem e taxa fixa: ' + brl(r.custoVenda) + '. Taxas ' + pfmt(r.taxas) + '%, margem ' + pfmt(r.margem) + '%.</div>';
+        }).join('');
+      $('#prev').innerHTML = quadroPrecos(s, it, canalVisto(s)) + '<details' + (aberta ? ' open' : '') + '><summary>Ver a conta</summary><div class="resumo">' + conta + '</div></details>';
+    }
+    previa();
+    folha.oninput = previa; folha.onchange = previa;
     folha.onclick = function (e) {
       if (e.target.closest('[data-fechar]') || e.target === folha) return fecharFolha();
-      var tira = e.target.closest('[data-tira]');
-      if (tira) { lerForm(); it.ficha.splice(+tira.getAttribute('data-tira'), 1); pintarFicha(); previa(); return; }
-      if (e.target.id === 'add-linha') {
-        if (!s.insumos.length) return;
-        lerForm(); it.ficha.push({ insumo: s.insumos[0].id, qtd: 1 }); pintarFicha(); previa(); return;
-      }
       var esc_ = e.target.closest('[data-escala]');
       if (esc_) {
         lerForm();
         var f = +esc_.getAttribute('data-escala');
         it.ficha.forEach(function (l) { l.qtd = Math.round(l.qtd * f * 10000) / 10000; });
         if (+it.rende > 1) { it.rende = Math.round(it.rende * f * 100) / 100; if ($('#f_rende')) $('#f_rende').value = nfmt(it.rende); }
-        var nota = $('#nota-escala'); nota.hidden = false;
-        nota.textContent = (f > 1 ? 'Receita dobrada' : 'Receita pela metade') + '. Confira o tempo de trabalho' + (+it.rende > 1 ? ' e o rendimento.' : '.');
-        pintarFicha(); previa(); return;
-      }
-      if (e.target.id === 'duplicar') {
-        lerForm();
-        if (erroFolha(V.item(it) || cabe(-1, s.itens, 500))) return;
-        var copia = clone(it); copia.nome = it.nome + ' (cópia)';
-        s.itens.splice(idx + 1, 0, copia); gravar(); fecharFolha(); pintar(); folhaItem(idx + 1); return;
+        var aviso = $('#nota-escala'); aviso.hidden = false;
+        aviso.textContent = (f > 1 ? 'Receita dobrada' : 'Receita pela metade') + '. Confira o tempo de trabalho' + (+it.rende > 1 ? ' e quanto rende.' : '.');
+        arv.pintar(); previa(); return;
       }
       if (e.target.id === 'excluir') {
         if (!e.target.classList.contains('armado')) { e.target.classList.add('armado'); e.target.textContent = 'Toque de novo para excluir'; return; }
@@ -293,65 +594,150 @@
       if (e.target.id === 'salvar') {
         lerForm();
         if (!it.nome) { $('#f_nome').focus(); return erroFolha('Falta o nome.'); }
-        if (erroFolha(V.item(it) || cabe(idx, s.itens, 500))) return;
-        if (idx >= 0) s.itens[idx] = it; else s.itens.push(it);
-        gravar(); fecharFolha(); pintar();
+        if (erroFolha(faltaQtd(it) || faltaRende(it) || V.item(it) || repetido(s.itens, idx, it.nome, 'um ' + t.item))) return;
+        s.itens[idx] = it; gravar(); fecharFolha(); pintar();
       }
     };
   }
 
-  // ---------- insumos ----------
+  // ---------- o que compro (insumos) e o que faço (preparos) ----------
+  var subaba = 'insumos';
   function telaInsumos() {
-    var s = seg(), t = termos();
-    var html = '<h1>' + esc(t.insumos) + '</h1><p class="sub">Como você compra, quanto paga e quantos ' + esc(t.rende) +
-      ' rende. Mudou o preço aqui, todos os preços se refazem.</p>';
-    if (!s.insumos.length) html += '<div class="card vazio">Nenhum ' + esc(t.insumo) + ' ainda.</div>';
-    s.insumos.forEach(function (x, i) {
-      html += '<div class="card toque linha-lista" data-ins="' + i + '"><div class="d"><b>' + esc(x.nome) + '</b><span>' + esc(x.compra) + ' por ' +
-        brl(x.preco) + ', rende ' + nfmt(x.rende) + '</span></div><div class="v">' + brl(M.custoUso(x)) + '</div></div>';
-    });
-    html += '<button class="btn-cheio btn-linha" id="novo-ins">Adicionar ' + esc(t.insumo) + '</button>';
+    var s = seg(), t = termos(), faz = !!t.preparo && subaba === 'preparos';
+    var html = '<h1>' + esc(t.preparo ? 'O que vai nos ' + plural(t.item) : t.insumos) + '</h1>' + (t.preparo ? '<div class="sub-abas"><button data-sub="insumos" class="' + (faz ? '' : 'on') + '">O que eu compro</button><button data-sub="preparos" class="' + (faz ? 'on' : '') + '">O que eu faço</button></div>' : '');
+    if (faz) {
+      html += '<p class="sub">' + esc(t.preparo) + '</p>';
+      if (!preparos(s).length) html += '<div class="card vazio">Nada aqui ainda.</div>';
+      preparos(s).forEach(function (p, i) {
+        var n = itensCom(s, 'preparo', p.id).length;
+        html += '<div class="card toque linha-lista" data-pre="' + i + '"><div class="d"><b>' + esc(p.nome) + '</b><span>' + (n ? 'entra em ' + quantos(n, t.item) : 'sem uso ainda') + '</span></div><div class="v">' + brl(M.custoPreparo(s, p) * p.rende) +
+          '<small>' + (p.medida === 'receita' ? 'a receita' : esc(nfmt(p.rende) + ' ' + un(p))) + '</small></div></div>';
+      });
+    } else {
+      html += '<p class="sub">O preço de alguma coisa mudou? Toque nela e ajuste: os seus preços se refazem sozinhos.</p>';
+      if (!s.insumos.length) html += '<div class="card vazio">Nada aqui ainda.</div>';
+      s.insumos.forEach(function (x, i) {
+        html += '<div class="card toque linha-lista" data-ins="' + i + '"><div class="d"><b>' + esc(x.nome) + '</b><span>' + esc(x.compra || '') + (x.medida && x.medida !== 'uso' ? '' : (x.compra ? ', ' : '') + 'rende ' + nfmt(x.rende)) + '</span></div><div class="v">' + brl(x.preco) + '</div></div>';
+      });
+    }
+    html += '<button class="btn-cheio mais" id="' + (faz ? 'novo-pre' : 'novo-ins') + '" data-muda>+ Cadastrar</button>';
     $('#tela').innerHTML = html;
-    $$('[data-ins]').forEach(function (el) { el.onclick = function () { folhaInsumo(+el.getAttribute('data-ins')); }; });
-    $('#novo-ins').onclick = function () { folhaInsumo(-1); };
+    $$('[data-sub]').forEach(function (b) { b.onclick = function () { subaba = b.getAttribute('data-sub'); pintar(); }; });
+    $$('[data-ins]').forEach(function (el) { el.onclick = function () { camadaInsumo(+el.getAttribute('data-ins')); }; });
+    $$('[data-pre]').forEach(function (el) { el.onclick = function () { camadaPreparo(+el.getAttribute('data-pre')); }; });
+    if ($('#novo-ins')) $('#novo-ins').onclick = function () { camadaInsumo(-1); };
+    if ($('#novo-pre')) $('#novo-pre').onclick = function () { camadaPreparo(-1); };
   }
 
-  function folhaInsumo(idx) {
+  // Grava, fecha e mostra o que mudou. Com "volta", a tela de baixo continua de onde parou.
+  function salvarCadastro(cam, tipo, idx, lista, x, volta) {
+    var s = seg(), afetados = idx >= 0 ? itensCom(s, tipo, x.id) : [], antes = precosDe(s, afetados);
+    if (idx >= 0) lista[idx] = x; else lista.push(x);
+    gravar(); tirarCamada(cam); pintar();
+    if (volta) { if (afetados.length) recado('Salvo. Vale para ' + quantos(afetados.length, termos().item) + '.'); volta(x); }
+    else if (afetados.length) folhaMudou(s, afetados, antes, x);
+  }
+  function apagarCadastro(botao, cam, usos, fazer, volta) {
+    if (!botao.classList.contains('armado')) {
+      botao.classList.add('armado'); botao.textContent = usos ? 'Sai de ' + usos + '. Toque de novo' : 'Toque de novo para excluir'; return;
+    }
+    fazer(); gravar(); tirarCamada(cam); pintar(); if (volta) volta();
+  }
+
+  // O que ela compra: nome, quanto paga e quanto vem.
+  function camadaInsumo(idx, o) {
+    o = o || {};
     var s = seg(), t = termos();
-    var x = idx >= 0 ? clone(s.insumos[idx]) : { id: 'i' + Date.now(), nome: '', compra: '', preco: 0, rende: 1 };
-    var usos = s.itens.filter(function (it) { return (it.ficha || []).some(function (l) { return l.insumo === x.id; }); }).length;
-    abrirFolha('<div class="folha-topo"><h2>' + (idx >= 0 ? 'Editar ' : 'Novo ') + esc(t.insumo) + '</h2><button class="btn-mini" data-fechar>Fechar</button></div>' +
-      campoTexto('f_nome', 'Nome', x.nome) + campoTexto('f_compra', 'Como você compra', x.compra, 'ex.: pacote 1 kg') +
-      '<div class="grid2">' + campoTexto('f_preco', 'Preço pago (R$)', nfmt(x.preco)) + campoTexto('f_rende', 'Rende (' + t.rende + ')', nfmt(x.rende)) + '</div>' +
-      '<div class="resumo" id="prev"></div>' +
-      (usos ? '<p class="sub" style="margin-top:10px">Entra em ' + usos + ' ' + esc(usos > 1 ? plural(t.item) : t.item) + '.</p>' : '') +
-      '<div class="folha-acoes">' + (idx >= 0 ? '<button class="btn-perigo" id="excluir">Excluir</button>' : '') + '<button class="btn-cheio" id="salvar">Salvar</button></div>');
-    function lerForm() { x.nome = $('#f_nome').value.trim(); x.compra = $('#f_compra').value.trim(); x.preco = num($('#f_preco').value); x.rende = num($('#f_rende').value); }
-    function previa() { lerForm(); $('#prev').innerHTML = 'Custo por ' + esc(t.rende.replace(/s$/, '').replace(/õe$/, 'ão')) + ': <b>' + brl(M.custoUso(x)) + '</b>'; }
-    previa();
-    var folha = $('#folha');
-    folha.oninput = previa; folha.onchange = null;
-    folha.onclick = function (e) {
-      if (e.target.closest('[data-fechar]') || e.target === folha) return fecharFolha();
-      if (e.target.id === 'excluir') {
-        if (!e.target.classList.contains('armado')) {
-          e.target.classList.add('armado');
-          e.target.textContent = usos ? 'Sai de ' + usos + ' fichas. Toque de novo' : 'Toque de novo para excluir'; return;
-        }
-        s.insumos.splice(idx, 1);
-        s.itens.forEach(function (it) { it.ficha = (it.ficha || []).filter(function (l) { return l.insumo !== x.id; }); });
-        gravar(); fecharFolha(); pintar(); return;
+    var x = idx >= 0 ? clone(s.insumos[idx]) : { id: novoId('i'), nome: o.nome || '', compra: '', preco: 0, rende: 1, medida: t.medida || 'unidade' };
+    var m0 = x.medida || 'uso', mostra = paraMostrar(x.rende, m0), eraRende = x.rende, eraMedida = m0;
+    var ni = itensCom(s, 'insumo', x.id).length, np = preparosCom(s, x.id).length;
+    var usos = [np ? quantos(np, 'receita') : '', ni ? quantos(ni, t.item) : ''].filter(Boolean).join(' e ');
+    var cam = camada(topoFolha(idx >= 0 ? x.nome : 'O que você compra') + campoC('nome', 'Nome', x.nome, '', true) + campoC('preco', 'Quanto você paga? (R$)', idx < 0 ? '' : dfmt(x.preco)) +
+      '<div class="grid2">' + campoC('rende', 'Quanto vem?', idx < 0 ? '' : nfmt(mostra[0]), x.compra) +
+      campoMedida(mostra[1], [['unidade', 'unidades'], ['g', 'g'], ['kg', 'kg'], ['ml', 'ml'], ['litro', 'litros'], ['uso', t.rende]]) + '</div><div class="resumo"></div>' +
+      (usos ? '<p class="sub" style="margin-top:10px">Entra em ' + esc(usos) + '.</p>' : '') +
+      '<div class="folha-acoes">' + (idx >= 0 ? '<button class="btn-perigo" data-muda data-apaga>Excluir</button>' : '') + '<button class="btn-cheio" data-muda data-salva>Salvar</button></div>');
+    function c(n) { return $('[data-c=' + n + ']', cam); }
+    function ler() {
+      var g = paraGuardar(num(c('rende').value), c('medida').value);
+      x.nome = c('nome').value.trim(); x.preco = num(c('preco').value); x.rende = g[0];
+      if (idx < 0 || eraMedida !== g[1]) x.medida = g[1];
+      if (idx < 0 || g[0] !== eraRende || g[1] !== eraMedida) x.compra = g[1] === 'uso' ? (idx < 0 ? '' : x.compra) : nfmt(num(c('rende').value)) + ' ' + ({ unidade: x.rende === 1 ? 'unidade' : 'unidades', litro: num(c('rende').value) === 1 ? 'litro' : 'litros' }[c('medida').value] || c('medida').value);
+    }
+    function previa() {
+      ler(); var cu = M.custoUso(x), r = $('.resumo', cam); r.hidden = !x.preco || !x.rende;
+      r.innerHTML = (fina(x.medida) ? 'Cada 100 ' + x.medida + ' custa' : (x.medida === 'unidade' ? 'Cada unidade custa' : 'Cada ' + esc(t.rende.replace(/ções$/, 'ção').replace(/s$/, '')) + ' custa')) + ' <b>' + brlFino(fina(x.medida) ? cu * 100 : cu) + '</b>.';
+    }
+    previa(); cam.oninput = previa; cam.onchange = previa;
+    cam.onclick = function (e) {
+      if (e.target === cam || e.target.closest('[data-fechar]')) return tirarCamada(cam);
+      if (e.target.closest('[data-apaga]')) {
+        return apagarCadastro(e.target, cam, usos, function () {
+          function fica(l) { return l.insumo !== x.id; }
+          s.insumos.splice(idx, 1);
+          s.itens.concat(preparos(s)).forEach(function (d) { d.ficha = (d.ficha || []).filter(fica); });
+        }, o.volta);
       }
-      if (e.target.id === 'salvar') {
-        lerForm(); if (!x.nome) { $('#f_nome').focus(); return erroFolha('Falta o nome.'); }
-        if (erroFolha(V.insumo(x) || cabe(idx, s.insumos, 500))) return;
-        var afetados = s.itens.filter(function (it) { return (it.ficha || []).some(function (l) { return l.insumo === x.id; }); });
-        var antes = afetados.map(function (it) { return s.canais.map(function (cn) { return M.preco(s, it, cn); }); });
-        if (idx >= 0) s.insumos[idx] = x; else s.insumos.push(x);
-        gravar(); fecharFolha(); pintar();
-        if (afetados.length) folhaMudou(s, afetados, antes, x);
+      if (e.target.closest('[data-salva]')) {
+        ler();
+        var trocou = idx >= 0 && usos && eraMedida !== (x.medida || 'uso');
+        if (erroEm(cam, !x.nome ? 'Falta o nome.' : (c('preco').value.trim() === '' ? 'Falta quanto você paga.' : (c('rende').value.trim() === '' ? 'Falta quanto vem.' :
+          V.insumo(x) || repetido(s.insumos, idx, x.nome, 'um ' + t.insumo) || cabe(idx, s.insumos, 500))))) return;
+        // Trocou de unidade para grama: a quantidade já usada nas receitas está na medida velha.
+        if (trocou && !cam.avisou) { cam.avisou = true; return erroEm(cam, 'Você trocou a medida. Depois confira a quantidade em ' + usos + '. Toque em Salvar de novo para confirmar.'); }
+        salvarCadastro(cam, 'insumo', idx, s.insumos, x, o.volta);
       }
     };
+    if (idx < 0) (x.nome ? c('preco') : c('nome')).focus();
+  }
+
+  // O que ela faz (massa, recheio): o que vai e se usa a receita inteira ou só uma parte em cada produto.
+  function camadaPreparo(idx, o) {
+    o = o || {};
+    var s = seg(), t = termos();
+    var p = idx >= 0 ? clone(s.preparos[idx]) : { id: novoId('p'), nome: o.nome || '', rende: 1, medida: 'receita', minutos: 0, ficha: [] };
+    var ni = itensCom(s, 'preparo', p.id).length, usos = ni ? quantos(ni, t.item) : '', eraMedida = p.medida;
+    var mostra = paraMostrar(p.rende, p.medida), parte = p.medida !== 'receita';
+    var cam = camada(topoFolha(idx >= 0 ? p.nome : 'O que você faz') + campoC('nome', 'Nome', p.nome, 'ex.: ' + t.exPreparo, true) + '<h2>O que vai nele?</h2><div data-arvore></div>' +
+      '<h2>Quanto você usa em cada ' + esc(t.item) + '?</h2><div class="sub-abas"><button data-parte="0">A receita inteira</button><button data-parte="1">Só uma parte</button></div>' +
+      '<div class="grid2" data-rende>' + campoC('rende', 'Quanto dá no total?', parte ? nfmt(mostra[0]) : '') + campoMedida(parte ? mostra[1] : 'g', [['g', 'g'], ['kg', 'kg'], ['ml', 'ml'], ['litro', 'litros'], ['unidade', 'unidades'], ['porção', 'porções']]) + '</div>' +
+      '<details' + (+p.minutos ? ' open' : '') + '><summary>Contar o tempo para fazer</summary>' + campoC('minutos', 'Minutos', +p.minutos ? nfmt(p.minutos) : '', 'só se não contou no ' + t.item) + '</details><div class="resumo"></div>' +
+      (usos ? '<p class="sub" style="margin-top:10px">Entra em ' + esc(usos) + '.</p>' : '') +
+      '<div class="folha-acoes">' + (idx >= 0 ? '<button class="btn-perigo" data-muda data-apaga>Excluir</button>' : '') + '<button class="btn-cheio" data-muda data-salva>Salvar</button></div>');
+    function c(n) { return $('[data-c=' + n + ']', cam); }
+    var arv = montarArvore($('[data-arvore]', cam), p, true, function () { previa(); });
+    function ler() {
+      arv.ler(); p.nome = c('nome').value.trim(); p.minutos = num(c('minutos').value);
+      var g = parte ? paraGuardar(num(c('rende').value), c('medida').value) : [1, 'receita']; p.rende = g[0]; p.medida = g[1];
+    }
+    function previa() {
+      if (!arv) return; ler(); arv.contas();
+      $$('[data-parte]', cam).forEach(function (b) { b.classList.toggle('on', (b.getAttribute('data-parte') === '1') === parte); });
+      $('[data-rende]', cam).hidden = !parte;
+      var r = $('.resumo', cam), cu = M.custoPreparo(s, p); r.hidden = !p.rende || !cu;
+      r.innerHTML = p.medida === 'receita' ? 'A receita custa <b>' + brl(cu) + '</b>.' : 'Cada ' + (fina(p.medida) ? '100 ' + p.medida : esc(p.medida)) + ' custa <b>' + brlFino(fina(p.medida) ? cu * 100 : cu) + '</b>.';
+    }
+    previa(); cam.oninput = previa; cam.onchange = previa;
+    cam.onclick = function (e) {
+      if (e.target === cam || e.target.closest('[data-fechar]')) return tirarCamada(cam);
+      var pt = e.target.closest('[data-parte]');
+      if (pt) { parte = pt.getAttribute('data-parte') === '1'; previa(); if (parte) c('rende').focus(); return; }
+      if (e.target.closest('[data-apaga]')) {
+        return apagarCadastro(e.target, cam, usos, function () {
+          s.preparos.splice(idx, 1);
+          s.itens.forEach(function (it) { it.ficha = (it.ficha || []).filter(function (l) { return l.preparo !== p.id; }); });
+        }, o.volta);
+      }
+      if (e.target.closest('[data-salva]')) {
+        ler(); s.preparos = s.preparos || [];
+        var trocou = idx >= 0 && usos && eraMedida !== p.medida;
+        if (erroEm(cam, !p.nome ? 'Falta o nome.' : (!p.ficha.length ? 'Falta dizer o que vai nele.' : (parte && c('rende').value.trim() === '' ? 'Falta quanto dá no total.' :
+          faltaQtd(p) || V.preparo(p) || repetido(s.preparos, idx, p.nome, 'uma receita') || cabe(idx, s.preparos, 200))))) return;
+        if (trocou && !cam.avisou) { cam.avisou = true; return erroEm(cam, 'Você trocou a medida. Depois confira a quantidade em ' + usos + '. Toque em Salvar de novo para confirmar.'); }
+        salvarCadastro(cam, 'preparo', idx, s.preparos, p, o.volta);
+      }
+    };
+    if (idx < 0 && !p.nome) c('nome').focus();
   }
 
   // Depois de salvar um insumo: o que mudou, com o preço velho riscado e o novo.
@@ -386,7 +772,7 @@
     s.canais.forEach(function (c, i) {
       html += '<div class="card toque linha-lista" data-can="' + i + '"><div class="d"><b>' + esc(c.nome) + '</b><span>comissão ' + pfmt(c.comissao) +
         '%, pagamento ' + pfmt(c.pagamento) + '%' + (c.taxaFixa ? ', ' + brl(c.taxaFixa) + ' por venda' : '') + '</span>' +
-        (c.conferido ? '<span class="conf">Taxa: ' + (/^\d/.test(c.conferido) ? 'conferida em ' : '') + esc(c.conferido) + '</span>' : '') +
+        (c.conferido ? '<span class="conf">' + (/^\d/.test(c.conferido) ? 'Taxa conferida em ' + esc(c.conferido) : esc(c.conferido.charAt(0).toUpperCase() + c.conferido.slice(1))) + '</span>' : '') +
         '</div><div class="v">margem ' + pfmt(c.margem) + '%</div></div>';
     });
     html += '<button class="btn-cheio btn-linha" id="novo-can">Adicionar canal</button>';
@@ -403,7 +789,7 @@
     abrirFolha('<div class="folha-topo"><h2>' + (idx >= 0 ? 'Editar canal' : 'Novo canal') + '</h2><button class="btn-mini" data-fechar>Fechar</button></div>' +
       campoTexto('f_nome', 'Nome', c.nome) +
       '<div class="grid2">' + campoTexto('f_com', 'Comissão (%)', pfmt(c.comissao)) + campoTexto('f_pag', 'Pagamento (%)', pfmt(c.pagamento)) + '</div>' +
-      '<div class="grid2">' + campoTexto('f_fixa', 'Taxa fixa por venda (R$)', nfmt(c.taxaFixa)) + campoTexto('f_marg', 'Margem-alvo (%)', pfmt(c.margem)) + '</div>' +
+      '<div class="grid2">' + campoTexto('f_fixa', 'Taxa fixa por venda (R$)', dfmt(c.taxaFixa)) + campoTexto('f_marg', 'Margem-alvo (%)', pfmt(c.margem)) + '</div>' +
       (temFaixa ? '<div class="grid2">' + campoTexto('f_min', 'Faixa: preço mínimo', nfmt(c.faixaMin)) + campoTexto('f_max', 'Faixa: preço máximo', nfmt(c.faixaMax)) + '</div>' : '') +
       (temEntrega ? '<label class="check"><input type="checkbox" id="f_ent"' + (c.entrega ? ' checked' : '') + '> Usa a embalagem de entrega</label>' : '') +
       campoTexto('f_obs', 'Observação', c.obs) +
@@ -452,7 +838,7 @@
       [['manual', 'Eu digito quanto vale a minha hora'], ['custos', 'Pelos custos do mês e as horas de trabalho'], ['nenhum', 'Não cobro pelo tempo']].map(function (o) {
         return '<option value="' + o[0] + '"' + (cfg.horaModo === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>';
-    if (cfg.horaModo === 'manual') html += campoAj('config.valorHora', 'Valor da sua hora (R$)', nfmt(cfg.valorHora), 'num');
+    if (cfg.horaModo === 'manual') html += campoAj('config.valorHora', 'Valor da sua hora (R$)', dfmt(cfg.valorHora), 'num');
     if (cfg.horaModo === 'custos') {
       html += '<h2>Custos fixos do mês</h2><table class="mini-tabela">' + s.custosFixos.map(function (c, i) {
         return '<tr><td><input type="text" data-aj="custosFixos.' + i + '.nome" data-tipo="txt" value="' + esc(c.nome) + '"></td><td style="width:34%"><input type="text" inputmode="decimal" data-aj="custosFixos.' + i + '.valor" data-tipo="num" value="' + nfmt(c.valor) + '"></td><td style="width:34px"><button class="btn-mini x" data-tirafixo="' + i + '">x</button></td></tr>';
@@ -465,6 +851,8 @@
         '<div class="resumo">Custos do mês: <b>' + brl(M.totalFixos(s)) + '</b><br>Horas vendáveis: <b>' + nfmt(Math.round(M.horasVendaveis(cfg) * 10) / 10) +
         '</b><br>Custo da hora: <b>' + brl(M.valorHora(s)) + '</b> (o minuto: ' + brl(M.valorHora(s) / 60) + ')</div>';
     }
+    if (cfg.horaModo !== 'nenhum' && !(M.valorHora(s) > 0)) html += '<div class="aviso">A sua hora está valendo R$ 0, e o preço sai baixo. ' +
+      (cfg.horaModo === 'custos' ? 'Preencha os custos do mês e inclua quanto você quer ganhar.' : 'Digite quanto vale a sua hora.') + '</div>';
     html += '</div><div class="card"><h2 style="margin-top:0">Negócio</h2><p class="sub">Você está em ' + esc(s.nome) + '. Os dados de cada negócio ficam guardados.</p>' +
       '<button class="btn-linha" id="trocar">Trocar de negócio</button>' +
       '<button class="btn-linha btn-perigo" id="recomecar" style="margin-top:8px">Voltar aos números de exemplo</button></div>' +
@@ -506,7 +894,7 @@
 
   // ---------- folha ----------
   function abrirFolha(html) { var f = $('#folha'); f.innerHTML = '<div class="folha-in">' + html + '</div>'; f.hidden = false; document.body.style.overflow = 'hidden'; }
-  function fecharFolha() { var f = $('#folha'); f.hidden = true; f.innerHTML = ''; f.onclick = f.oninput = f.onchange = null; document.body.style.overflow = ''; setTimeout(depoisDaFolha, 0); }
+  function fecharFolha() { var f = $('#folha'); f.hidden = true; f.innerHTML = ''; f.onclick = f.oninput = f.onchange = null; if (!$('.camada')) document.body.style.overflow = ''; setTimeout(depoisDaFolha, 0); }
   function erroFolha(frase) {
     if (!frase) return false;
     var el = $('#erro-folha'), acoes = $('#folha .folha-acoes');
@@ -534,7 +922,7 @@
   function hora(d) { return new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
   function fraseTeste(fim) {
     fim = new Date(fim);
-    var dias = Math.ceil((fim - new Date()) / 86400000);
+    var dias = Math.ceil((fim - new Date() - 3600000) / 86400000);   // 1 h de folga: relógio do aparelho atrasado não pode virar "8 dias"
     if (dias > 1) return 'Teste grátis: faltam ' + dias + ' dias.';
     return 'Teste grátis: termina ' + (fim.toDateString() === new Date().toDateString() ? 'hoje' : 'amanhã') + ' às ' + hora(fim) + '.';
   }
@@ -557,7 +945,7 @@
     f.className = 'faixa' + (travado() ? ' presa' : ''); f.textContent = fraseConta(); f.hidden = false;
   }
   // Travado: dá para abrir e ver tudo. O que muda alguma coisa para aqui, antes de chegar aos botões.
-  var MUDA = '#salvar,#excluir,#duplicar,#novo-item,#novo-ins,#novo-can,#add-linha,#add-fixo,#add-eq,[data-tira],[data-escala],[data-tirafixo],[data-tiraeq],#recomecar';
+  var MUDA = '#salvar,#excluir,#duplicar,#novo-item,#novo-ins,#novo-can,#add-linha,#add-fixo,#add-eq,[data-tira],[data-escala],[data-tirafixo],[data-tiraeq],#recomecar,[data-muda]';
   document.addEventListener('click', function (e) {
     if (travado() && e.target.closest(MUDA)) { e.stopImmediatePropagation(); e.preventDefault(); recado(fraseTrava()); }
   }, true);
@@ -576,7 +964,7 @@
   }
   function mexendo() {
     var el = document.activeElement;
-    return !$('#folha').hidden || (el && /^(INPUT|SELECT)$/.test(el.tagName) && $('#tela').contains(el));
+    return temFolha() || (el && /^(INPUT|SELECT)$/.test(el.tagName) && $('#tela').contains(el));
   }
 
   function enviar() {
@@ -634,7 +1022,7 @@
     delete estado.sujo[k]; delete estado.enviando[k];
   }
   function perguntarConflito() {
-    if (!conflito || !$('#folha').hidden) return;
+    if (!conflito || temFolha()) return;
     var k = conflito.segmento, nome = (estado.dados[k] || conflito.dados).nome;
     abrirFolha('<h2>Qual versão fica?</h2><p class="sub">Os seus números de ' + esc(nome) + ' foram mudados em outro aparelho em ' + dia(conflito.atualizado_em) +
       ' às ' + hora(conflito.atualizado_em) + ', e este aparelho tem mudanças que ainda não tinham subido. A que não ficar será apagada.</p>' +
@@ -673,7 +1061,11 @@
       var ids = Object.keys(estado.dados);
       if (estado.atual && !estado.dados[estado.atual]) estado.atual = null;
       if (!estado.carregado && !estado.atual && ids.length === 1) estado.atual = ids[0];
-      estado.carregado = true; guardarLocal(); pintar(); pintarSinal();
+      // Quem já usava o app antes dos preparos: a receita passa a abrir em árvore, com o mesmo custo.
+      if (!conflito && !travado()) ids.forEach(function (k) {
+        if (MG_PREPAROS[k] && !estado.dados[k].preparos) estado.dados[k] = MGComArvore(estado.dados[k]);
+      });
+      estado.carregado = true; gravar(); pintar(); pintarSinal();
       if (conflito) perguntarConflito();
       if (temSujo()) agendarEnvio(100);
     });
@@ -708,6 +1100,7 @@
   });
   function fecharConta() {
     clearTimeout(relogioEnvio); conta = null; conflito = null; deNovo = false; estado = novoEstado(); memo = {}; aba = 'precos';
+    $$('.camada').forEach(function (d) { d.remove(); }); document.body.style.overflow = '';
     if (!$('#folha').hidden) fecharFolha();
   }
   N.quandoCair(function () {
