@@ -949,8 +949,27 @@
     var f = $('#faixa'), a = estado.situacao;
     var pago = a && a.pago_ate && !travado() && new Date(a.pago_ate + 'T23:59:59') >= new Date();
     if (!conta || !a || pago) { f.hidden = true; return; }
-    f.className = 'faixa' + (travado() ? ' presa' : ''); f.textContent = fraseConta(); f.hidden = false;
+    f.className = 'faixa' + (travado() ? ' presa' : '');
+    f.innerHTML = esc(fraseConta()) + (travado() ? '<button class="btn-cheio" data-assinar>Quero continuar</button>' : ' <button class="link" data-assinar>E depois?</button>');
+    f.hidden = false;
   }
+  // O preço e o próximo passo, no teste e depois dele. Sem MG_CONFIG.assinar, a pessoa fala com a gente e recebe o link.
+  function folhaAssinar() {
+    var a = estado.situacao || {}, C = MG_CONFIG, preso = travado(), n = G.lista('pedidos', estado.atual).length;
+    var ate = a.guarda_ate ? ' até ' + dia(a.guarda_ate + 'T12:00:00') : '';
+    var fim = a.teste_fim ? new Date(a.teste_fim) : null;
+    abrirFolha(topoFolha(preso ? 'Quer continuar?' : 'E depois do teste?') +
+      '<p>' + (preso ? esc(a.pago_ate ? 'O seu acesso venceu em ' + dia(a.pago_ate + 'T12:00:00') + '.' : 'Os seus 7 dias grátis terminaram.') + (n ? ' Você já anotou ' + n + (n === 1 ? ' pedido' : ' pedidos') + ' aqui.' : '')
+        : 'O seu teste vai até ' + dia(fim) + ' às ' + hora(fim) + '. Você não pôs cartão, então nada é cobrado sozinho.') + '</p>' +
+      '<div class="card assina"><b class="preco">' + esc(C.preco) + '</b> <span>por mês</span><p class="sub">O app inteiro, em todos os seus aparelhos. Só se você quiser continuar.</p></div>' +
+      '<p class="sub">' + (C.assinar ? 'Na compra, use o mesmo e-mail daqui: <b>' + esc(conta.email) + '</b>. A gente libera o seu acesso em até 1 dia útil depois do pagamento. A cobrança se repete todo mês, até você cancelar.'
+        : 'A assinatura ainda não abriu. Fale com a gente, e a gente avisa e manda o link quando abrir. Diga o e-mail que você usa aqui: <b>' + esc(conta.email) + '</b>') + '</p>' +
+      '<div class="folha-acoes sobre">' + (C.assinar ? '<a class="btn btn-cheio" href="' + esc(C.assinar) + '" target="_blank" rel="noopener">Assinar</a>'
+        : '<a class="btn btn-cheio" href="' + esc(C.direct) + '" target="_blank" rel="noopener">Falar no direct do Instagram</a><a class="btn" href="mailto:' + esc(C.email) + '?subject=' + encodeURIComponent('Quero continuar no app') + '">Falar por e-mail</a>') + '</div>' +
+      '<p class="sub centro">Não quer continuar? Não precisa fazer nada. Os seus números ficam guardados' + ate + ' e depois são apagados.</p>');
+    $('#folha').onclick = function (ev) { if (ev.target.closest('[data-fechar]') || ev.target === this) fecharFolha(); };
+  }
+  document.addEventListener('click', function (e) { if (conta && e.target.closest('[data-assinar]')) folhaAssinar(); });
   // Travado: dá para abrir e ver tudo. O que muda alguma coisa para aqui, antes de chegar aos botões.
   var MUDA = '#salvar,#excluir,#duplicar,#novo-item,#novo-ins,#novo-can,#add-linha,#add-fixo,#add-eq,[data-tira],[data-escala],[data-tirafixo],[data-tiraeq],#recomecar,[data-muda]';
   document.addEventListener('click', function (e) {
@@ -1159,7 +1178,7 @@
       '<input type="email" id="l_email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="254" value="' + esc(email || '') + '">' +
       '<div id="l_robo" class="robo"></div><p class="erro" id="l_erro" role="alert"' + (frase ? '' : ' hidden') + '>' + esc(frase || '') + '</p>' +
       '<button class="btn-cheio btn-linha" id="l_vai" style="margin-top:14px">Receber o código</button></form>' +
-      '<p class="sub centro">No primeiro acesso você ganha 7 dias grátis, sem cartão. O e-mail serve para você entrar e achar os seus números em qualquer aparelho.<br><a href="privacidade.html" target="_blank" rel="noopener">Privacidade: o que a gente guarda</a></p>';
+      '<p class="sub centro">No primeiro acesso você ganha 7 dias grátis, sem cartão. Depois, ' + esc(MG_CONFIG.preco) + ' por mês, só se você quiser.</p><p class="sub centro">O e-mail serve para você entrar e achar os seus números em qualquer aparelho.<br><a href="privacidade.html" target="_blank" rel="noopener">Privacidade: o que a gente guarda</a></p>';
     MGRobo.mostrar($('#l_robo'));
     $('#f-email').onsubmit = function (e) {
       e.preventDefault();

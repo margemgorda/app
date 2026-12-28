@@ -107,7 +107,13 @@ button:disabled{opacity:.55;cursor:default}
 .topo-dir{text-align:right;min-width:0}
 .topo-sinc{font-size:.7rem;opacity:.75;line-height:1.2}
 .faixa{background:#EEF2F7;color:var(--escuro);font-size:.82rem;font-weight:600;text-align:center;padding:7px 14px;border-bottom:1px solid var(--linha)}
-.faixa.presa{background:#FFF4E5;color:var(--alerta)}
+.faixa.presa{background:#FFF4E5;color:var(--alerta);padding:10px 14px 12px}
+.faixa.presa .btn-cheio{display:block;margin:8px auto 0;max-width:492px;width:100%}
+.faixa .link{padding:2px 4px;font-weight:700}
+.assina{text-align:center;margin:14px 0}
+.assina .preco{font-size:2rem;color:var(--escuro);line-height:1.1}
+.sobre{flex-direction:column}
+.sobre a{display:block;text-align:center;text-decoration:none}
 .faixa[hidden],.recado[hidden],.erro[hidden]{display:none}
 .erro{color:var(--erro);font-size:.88rem;font-weight:600;margin-top:10px}
 .centro{text-align:center;margin-top:14px}

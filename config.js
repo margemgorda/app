@@ -5,5 +5,9 @@ var MG_CONFIG = {
   chave: 'sb_publishable_OdxNE7RO6tdDJPq3m0MqrA_bGyM-zAo',
   digitos: 8,        // tamanho do código que chega por e-mail (o mesmo do painel do Supabase)
   reenviar: 60,      // segundos entre um código e outro
-  robo: ''           // chave do site no Cloudflare Turnstile (pública). Vazia = proteção contra robô desligada
+  preco: 'R$ 29,90', // por mês, depois do teste
+  assinar: '',       // link do pagamento na Kiwify. Vazio = a pessoa fala com a gente no direct ou por e-mail
+  direct: 'https://ig.me/m/margemgorda',
+  email: 'contato.margemgorda@gmail.com',
+  robo: '0x4AAAAAAHGKXAyya69I4EKx'           // chave do site no Cloudflare Turnstile (pública). Vazia = proteção contra robô desligada
 };
