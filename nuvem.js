@@ -9,11 +9,11 @@ var MGNuvem = (function () {
   function ler() { try { return JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { return null; } }
   function guardar(s) { if (s) localStorage.setItem(CHAVE, JSON.stringify(s)); else localStorage.removeItem(CHAVE); }
 
-  function http(metodo, caminho, corpo, token, extra) {
+  function http(metodo, caminho, corpo, token, extra, espera) {
     var h = { apikey: K, 'Content-Type': 'application/json' };
     if (token) h.Authorization = 'Bearer ' + token;
     for (var k in (extra || {})) h[k] = extra[k];
-    var corte = new AbortController(), relogio = setTimeout(function () { corte.abort(); }, 20000);
+    var corte = new AbortController(), relogio = setTimeout(function () { corte.abort(); }, espera || 20000);
     return fetch(U + caminho, { method: metodo, headers: h, body: corpo === undefined ? undefined : JSON.stringify(corpo), signal: corte.signal, cache: 'no-store' })
       .then(function (r) {
         return r.text().then(function (t) {
@@ -48,13 +48,13 @@ var MGNuvem = (function () {
     return renovando;
   }
 
-  function pedir(metodo, caminho, corpo, extra) {
+  function pedir(metodo, caminho, corpo, extra, espera) {
     var s = ler();
     if (!s) return Promise.reject({ caiu: true });
     return (s.vence - Date.now() > 60000 ? Promise.resolve(s) : renovar(s.token)).then(function (v) {
-      return http(metodo, caminho, corpo, v.token, extra).then(function (r) {
+      return http(metodo, caminho, corpo, v.token, extra, espera).then(function (r) {
         if (r.status !== 401) return r;
-        return renovar(v.token).then(function (n) { return http(metodo, caminho, corpo, n.token, extra); });
+        return renovar(v.token).then(function (n) { return http(metodo, caminho, corpo, n.token, extra, espera); });
       });
     });
   }
@@ -132,6 +132,13 @@ var MGNuvem = (function () {
       if (!base) return pedir('POST', c, linha, quer);
       var corpo = {}; for (var k in linha) if (k !== 'id') corpo[k] = linha[k];
       return pedir('PATCH', c + '&id=eq.' + linha.id + '&atualizado_em=eq.' + encodeURIComponent(base), corpo, quer);
+    },
+    // Pedido por foto: manda a imagem ou o texto e recebe o rascunho. Quem lê é a IA, no servidor.
+    lerPedido: function (corpo) {
+      return pedir('POST', '/functions/v1/ler-pedido', corpo, null, 90000).then(function (r) {
+        if (!r.ok || !r.dados || !r.dados.leitura) throw { motivo: (r.dados && r.dados.motivo) || 'falhou' };
+        return r.dados;
+      });
     },
     tirarLinha: function (tabela, id) { return pedir('DELETE', '/rest/v1/' + tabela + '?select=id&id=eq.' + id, undefined, { Prefer: 'return=representation' }); }
   };

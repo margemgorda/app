@@ -2,7 +2,7 @@
 // Cor sempre com palavra ou sinal junto: verde = certo, laranja = olhar, vermelho = problema.
 var MGTelasPedidos = function (A, G) {
   'use strict';
-  var P = MGPedidos, M = MGMotor, $ = A.$, $$ = A.$$, esc = A.esc, brl = A.brl;
+  var P = MGPedidos, M = MGMotor, L = MGLeitura, $ = A.$, $$ = A.$$, esc = A.esc, brl = A.brl;
   var vista = 'pedidos', filtro = 'abertos', diaVisto = '', mesVisto = '', prazo = '7', aberto = {};
   var SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -15,6 +15,8 @@ var MGTelasPedidos = function (A, G) {
   function clientes() { return G.lista('clientes', A.segmento()).sort(function (a, b) { return A.semAcento(a.nome) < A.semAcento(b.nome) ? -1 : 1; }); }
   function qtd(v) { return Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 }); }
   function pct(v) { return Math.round((v || 0) * 100) + '%'; }
+  // 39,8% com meta de 40% não pode aparecer como "40%" ao lado de "abaixo da meta".
+  function pctMargem(c) { return c.nivel !== 'meta' && c.meta != null && pct(c.margem) === pct(c.meta) ? (Math.floor(c.margem * 1000) / 10).toFixed(1).replace('.', ',') + '%' : pct(c.margem); }
   function largura(v) { return Math.max(0, Math.min(100, Math.round(v * 1000) / 10)); }
   function ddmm(d) { return d.slice(8) + '/' + d.slice(5, 7); }
   function semanaDe(d) { var p = d.split('-'); return SEMANA[new Date(+p[0], +p[1] - 1, +p[2]).getDay()]; }
@@ -26,15 +28,15 @@ var MGTelasPedidos = function (A, G) {
   function tempo(min) { var h = Math.floor(min / 60), m = Math.round(min % 60); if (m === 60) { h++; m = 0; } return h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min'; }
   function medida(q, m) { var v = A.paraMostrar(q, m); return qtd(v[0]) + (v[1] === 'unidade' ? ' un.' : ' ' + v[1]); }
   function selo(cls, txt, ic) { return '<span class="selo ' + cls + '">' + (ic ? '<i>' + ic + '</i>' : '') + esc(txt) + '</span>'; }
-  function seloMargem(c) { return selo('n-' + c.nivel, c.margem == null ? 'sem margem' : 'margem ' + pct(c.margem), NIVEL[c.nivel][0]); }
+  function seloMargem(c) { return selo('n-' + c.nivel, c.margem == null ? 'sem margem' : 'margem ' + pctMargem(c), NIVEL[c.nivel][0]); }
   function fio(v, cls, frase) { return '<div class="fio ' + (cls || '') + '" role="img" aria-label="' + esc(frase || pct(v) + ' feito') + '"><i style="width:' + largura(v) + '%"></i></div>'; }
 
   // Medidor: a barra é a margem, o risco é a meta dela. A meta fica sempre no mesmo lugar, a 2/3 da barra.
   function medidor(c, titulo, comTotal) {
     var fim = (c.meta || 0.3) * 1.5, m = c.margem == null ? 0 : c.margem;
     return '<div class="medidor n-' + c.nivel + '"><div class="med-topo">' + (comTotal ? '<span>Total<b>' + brl(c.total) + '</b></span>' : '') + '<span>' + esc(titulo || 'Sobra') + '<b>' + brl(c.sobra) + '</b></span>' + selo('n-' + c.nivel, NIVEL[c.nivel][1], NIVEL[c.nivel][0]) + '</div>' +
-      '<div class="med-barra" role="img" aria-label="Margem de ' + pct(m) + ', meta de ' + pct(c.meta) + '"><i style="width:' + largura(m / fim) + '%"></i><u></u></div>' +
-      '<div class="med-pe"><span>margem ' + pct(m) + '</span><span class="med-meta">meta ' + pct(c.meta) + '</span></div></div>';
+      '<div class="med-barra" role="img" aria-label="Margem de ' + pctMargem(c) + ', meta de ' + pct(c.meta) + '"><i style="width:' + largura(m / fim) + '%"></i><u></u></div>' +
+      '<div class="med-pe"><span>margem ' + pctMargem(c) + '</span><span class="med-meta">meta ' + pct(c.meta) + '</span></div></div>';
   }
 
   // ---------- pedidos ----------
@@ -91,7 +93,7 @@ var MGTelasPedidos = function (A, G) {
 
   // ---------- pedido novo ou mudança: uma pergunta por tela ----------
   function camadaPedido(p, novo) {
-    var s = A.seg(), k = 0, recebido = 0, tel = '', cn, cam = A.camada(''), mexeu = false;
+    var s = A.seg(), k = 0, recebido = 0, tel = '', cn, cam = A.camada(''), mexeu = false, lido = null, vez = 0;
     cam.classList.add('passos');
     p = p || { id: G.novoId(), segmento: A.segmento(), cliente_id: null, cliente_nome: '', situacao: 'confirmado', entrega_dia: '', entrega_hora: '', modo: 'retirada', canal: s.canais[A.canalVisto()].nome, itens: [], pagamentos: [], desconto: 0, frete: 0, obs: '' };
     cn = Math.max(0, s.canais.map(function (c) { return c.nome; }).indexOf(p.canal));
@@ -102,6 +104,11 @@ var MGTelasPedidos = function (A, G) {
     function linhaDe(it) { return p.itens.filter(function (l) { return P.produto(s, l) === it; })[0]; }
     function desenhar() {
       cam.oninput = cam.onchange = null;
+      if (lido && k > 2) return confere();
+      if (lido) {                                                    // mudando uma parte do pedido que veio da foto
+        $('.folha-in', cam).innerHTML = '<div class="passo-topo"><button class="btn-mini" data-confere>Voltar</button><span></span><button class="btn-mini" data-fechar>Fechar</button></div><div class="passo" data-passo="' + ['quem', 'oque', 'quando'][k] + '"></div><div class="folha-acoes"><button class="btn-cheio" data-segue data-confere>Pronto</button></div>';
+        return PASSOS[k]($('.passo', cam));
+      }
       $('.folha-in', cam).innerHTML = '<div class="passo-topo">' + (k ? '<button class="btn-mini" data-volta>Voltar</button>' : '<span></span>') + '<div class="trilho" role="img" aria-label="Passo ' + (k + 1) + ' de 3">' + PASSOS.map(function (x, i) { return '<i class="' + (i <= k ? 'on' : '') + '"></i>'; }).join('') +
         '</div><button class="btn-mini" data-fechar>Fechar</button></div><div class="passo" data-passo="' + ['quem', 'oque', 'quando'][k] + '"></div><div class="folha-acoes"><button class="btn-cheio" data-segue' + (k === 2 ? ' data-muda>Salvar pedido' : '>Continuar') + '</button></div>';
       PASSOS[k]($('.passo', cam));
@@ -109,21 +116,24 @@ var MGTelasPedidos = function (A, G) {
     function olho() { return p.cliente_nome ? '<p class="olho">' + esc(p.cliente_nome) + '</p>' : ''; }
 
     function passoQuem(c) {
-      c.innerHTML = '<h2>Para quem é o pedido?</h2><input type="text" data-c="nome" aria-label="Nome do cliente" maxlength="80" autocomplete="off" placeholder="Ex.: Ana" value="' + esc(p.cliente_nome) + '"><div class="lista-escolha"></div>' +
+      var foto = novo && !lido && MG_CONFIG.foto;
+      c.innerHTML = (foto ? '<div class="foto-op"><b>Já tem o pedido num print ou no papel?</b><div><button data-foto>Foto ou print</button><button data-colar>Colar a conversa</button></div><input type="file" id="p_foto" accept="image/*" multiple hidden><small>Quem lê é uma inteligência artificial, de uma empresa de fora do Brasil. Ela recebe tudo o que aparecer, como nome, telefone e alergia. Mande só a parte do pedido. O app não guarda isso, e a empresa diz que apaga em até 30 dias. Você confere antes de salvar. <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></small></div>' : '') + '<h2>Para quem é o pedido?</h2><input type="text" data-c="nome" aria-label="Nome do cliente" maxlength="80" autocomplete="off" placeholder="Ex.: Ana" value="' + esc(p.cliente_nome) + '"><div class="lista-escolha"></div>' +
         '<label for="p_tel">WhatsApp com DDD <small>se quiser mandar o pedido por lá</small></label><input type="tel" id="p_tel" data-c="tel" maxlength="20" autocomplete="off" value="' + esc(telefone(tel)) + '">';
-      var campo = $('[data-c=nome]', c), segue = $('[data-segue]', cam);
+      var campo = $('[data-c=nome]', c), segue = $('[data-segue]', cam), digitou = !lido;     // nome que veio da foto não filtra: ela pode querer trocar
       function lista() {
-        var b = A.semAcento(campo.value), l = clientes().filter(function (x) { return x.id !== p.cliente_id && (!b || A.semAcento(x.nome).indexOf(b) >= 0); }).slice(0, 6);
+        var b = digitou ? A.semAcento(campo.value) : '', l = clientes().filter(function (x) { return x.id !== p.cliente_id && (!b || A.semAcento(x.nome).indexOf(b) >= 0); }).slice(0, 6);
         $('.lista-escolha', c).innerHTML = l.length ? '<h3>Seus clientes</h3>' + l.map(function (x) { return '<button class="op" data-cli="' + x.id + '"><span>' + esc(x.nome) + (x.telefone ? '<small>' + esc(telefone(x.telefone)) + '</small>' : '') + '</span><i class="seta"></i></button>'; }).join('') : '';
         segue.disabled = !campo.value.trim();
       }
+      if (foto) $('#p_foto', c).onchange = function () { if (this.files.length) lerImagem(this.files); };
       cam.oninput = function (e) {
+        if (e.target.type === 'file') return;
         mexeu = true;
-        if (e.target === campo) { p.cliente_nome = A.maiuscula(campo.value); var ig = clientes().filter(function (x) { return A.semAcento(x.nome) === A.semAcento(campo.value); })[0]; p.cliente_id = ig ? ig.id : null; lista(); }
+        if (e.target === campo) { digitou = true; p.cliente_nome = A.maiuscula(campo.value); var ig = clientes().filter(function (x) { return A.semAcento(x.nome) === A.semAcento(campo.value); })[0]; p.cliente_id = ig ? ig.id : null; lista(); }
         else tel = e.target.value.replace(/\D/g, '').slice(0, 15);
       };
       campo.onkeydown = function (e) { if (e.key === 'Enter' && campo.value.trim()) segue.click(); };
-      lista(); if (!p.cliente_nome) campo.focus();
+      lista(); if (!p.cliente_nome && !foto) campo.focus();
     }
 
     function passoOque(c) {
@@ -199,6 +209,74 @@ var MGTelasPedidos = function (A, G) {
       $('[data-frete]', cam).style.visibility = p.modo === 'entrega' ? '' : 'hidden';
     }
 
+    // ---------- pedido por foto: a IA preenche, a pessoa confere e salva ----------
+    function tela(html, acoes) {
+      cam.oninput = cam.onchange = null;
+      $('.folha-in', cam).innerHTML = '<div class="passo-topo"><button class="btn-mini" data-amao>Voltar</button><span></span><button class="btn-mini" data-fechar>Fechar</button></div><div class="passo">' + html + '</div><div class="folha-acoes">' + (acoes || '') + '</div>';
+    }
+    function telaColar(texto) {
+      tela('<h2>Cole a conversa</h2><p class="sub">No WhatsApp, segure uma mensagem, marque as outras do pedido e toque em copiar. No iPhone, se não der, mande um print. Cole só a parte do pedido: se o texto for muito comprido, o fim é cortado.</p><textarea data-c="colado" maxlength="' + L.TEXTO + '" rows="9" aria-label="Texto da conversa" placeholder="Ex.: Oi, quero 1 cento de brigadeiro para sábado às 15h">' + esc(texto || '') + '</textarea>', '<button class="btn-cheio" data-lertexto disabled>Ler o pedido</button>');
+      var t = $('[data-c=colado]', cam), b = $('[data-lertexto]', cam);
+      function ve() { b.disabled = t.value.trim().length < 8; }
+      cam.oninput = function () { mexeu = true; ve(); }; ve(); t.focus();
+    }
+    function miniaturas(l) { return l.length ? '<div class="minis">' + l.map(function (x, i) { return '<button data-ver="' + i + '" aria-label="Ver a imagem ' + (i + 1) + '"><img src="' + x + '" alt=""></button>'; }).join('') + '</div>' : ''; }
+    function lendo(l) { tela(miniaturas(l) + '<div class="lendo" role="status"><i></i><b>Lendo o pedido...</b><span>Leva alguns segundos.</span></div>'); }
+    function lerImagem(arquivos) {
+      var minha = ++vez, fotos = []; lendo(fotos);
+      L.preparar(arquivos).then(function (l) { fotos = l; if (minha === vez) { lendo(l); return pedirLeitura(minha, { imagens: l.map(function (x) { return x.split(',')[1]; }) }, l, ''); } }).catch(function (e) { naoDeu(minha, e, fotos, ''); });
+    }
+    function lerTexto(t) { var minha = ++vez; lendo([]); pedirLeitura(minha, { texto: t }, [], t).catch(function (e) { naoDeu(minha, e, [], t); }); }
+    // Só o nome dos produtos e a data vão junto. Nada dos clientes nem dos outros pedidos sai do app.
+    function pedirLeitura(minha, corpo, fotos, texto) {
+      var itens = s.itens.slice(0, 200); corpo.hoje = hoje(); corpo.produtos = itens.map(function (x) { return x.nome.slice(0, 120); });
+      return MGNuvem.lerPedido(corpo).then(function (r) {
+        if (minha !== vez || !cam.isConnected) return;
+        var d = L.traduzir(r.leitura, { seg: s, itens: itens, canal: s.canais[cn], clientes: clientes(), hoje: hoje() });
+        if (!d.achou) throw { frase: 'Não achei nenhum pedido aí. Mande a parte da conversa ou do papel que diz o que a pessoa quer.' };
+        for (var c in d.p) p[c] = d.p[c];
+        tel = d.tel; recebido = d.recebido; lido = { fotos: fotos, texto: texto, soltos: d.soltos, duvidas: d.duvidas, total: d.total, restam: r.restam }; mexeu = true; k = 3; desenhar();
+      });
+    }
+    function naoDeu(minha, e, fotos, texto) {
+      if (minha !== vez || !cam.isConnected || (e && e.caiu)) return;
+      tela(miniaturas(fotos) + '<h2>Não deu para ler</h2><p class="sub">' + esc((e && e.frase) || (e && e.rede ? 'Sem internet agora. Confira a conexão e tente de novo.' : L.frase(e && e.motivo))) + '</p><input type="file" id="p_foto" accept="image/*" multiple hidden>',
+        '<button data-amao>Preencher à mão</button><button class="btn-cheio" ' + (texto ? 'data-colar' : 'data-foto') + '>Tentar de novo</button>');
+      $('#p_foto', cam).onchange = function () { if (this.files.length) lerImagem(this.files); }; lido = null; cam._texto = texto;
+    }
+    function duvidasDe(campos) { return lido.duvidas.filter(function (d) { return campos.indexOf(d.campo) >= 0; }); }
+    function falta() { return !p.cliente_nome ? 'Falta o cliente' : (lido.soltos.length ? 'Falta resolver um produto' : (!p.itens.length ? 'Falta o produto' : (!p.entrega_dia ? 'Falta o dia' : ''))); }
+    function confere() {
+      var c = P.conta(p), conta = L.dinheiro(p, lido.total, recebido), f = falta(), nova = !p.cliente_id;
+      function parte(n, titulo, valor, campos, vazio, mais) {
+        var d = duvidasDe(campos).map(function (x) { return x.frase; }).concat(mais || []), olhar = vazio || d.length;
+        return '<button class="op conf' + (olhar ? ' olhar' : '') + (vazio ? ' falta' : '') + '" data-parte="' + n + '"><span><small>' + titulo + '</small>' + valor + d.map(function (x) { return '<em>' + esc(x) + '</em>'; }).join('') + '</span><u>Mudar</u></button>';
+      }
+      var topo = duvidasDe(['outro']);
+      $('.folha-in', cam).innerHTML = '<div class="passo-topo"><span></span><span></span><button class="btn-mini" data-fechar>Fechar</button></div><div class="passo" data-passo="confere"><h2>Confira antes de salvar</h2>' + miniaturas(lido.fotos) +
+        (topo.length ? '<div class="aviso">' + topo.map(function (d) { return esc(d.frase); }).join('<br>') + '</div>' : '') +
+        parte(0, 'Cliente', p.cliente_nome ? '<b>' + esc(p.cliente_nome) + '</b>' + (tel ? '<i>' + esc(telefone(tel)) + '</i>' : '') + '<i>' + (nova ? 'cliente novo' : 'já está nos seus clientes') + '</i>' : '<b>Não achei o nome</b>', ['cliente'], !p.cliente_nome) +
+        parte(1, 'Produtos', p.itens.map(function (l) { return '<b>' + qtd(l.un) + ' ' + esc(l.nome) + '</b><i>' + brl(l.preco * l.vendas) + (l.preco !== l.certo ? ', preço combinado' : ', o seu preço') + '</i>'; }).join('') || '<b>Nenhum do seu cardápio</b>', ['produto'], !p.itens.length && !lido.soltos.length) +
+        lido.soltos.map(function (x, i) { return '<div class="solto"><b>' + qtd(x.un) + ' ' + esc(x.nome) + '</b><p>Não achei esse no seu cardápio. O que é?</p><div><button data-escolhe="' + i + '">Escolher produto</button><button data-fora="' + i + '">Deixar de fora</button></div></div>'; }).join('') +
+        parte(2, 'Entrega', p.entrega_dia ? '<b>' + esc(grande(quando(p))) + '</b><i>' + (/\//.test(nomeDia(p.entrega_dia)) ? '' : semanaDe(p.entrega_dia) + ' ' + ddmm(p.entrega_dia) + ', ') + (p.modo === 'entrega' ? 'entrega' + (p.frete ? ' de ' + brl(p.frete) : '') : 'retirada') + (p.entrega_hora ? '' : ', sem hora') + '</i>' : '<b>Não achei o dia</b>' + (p.entrega_hora ? '<i>às ' + p.entrega_hora + '</i>' : ''), ['quando'], !p.entrega_dia) +
+        parte(2, 'Já recebeu', '<b>' + (recebido ? brl(recebido) : 'Nada ainda') + '</b>', ['dinheiro'], false, conta ? [conta] : []) +
+        (p.obs ? parte(2, 'Observação', '<i>' + esc(p.obs) + '</i>', [], false) : '') + '<div class="placar">' + (p.itens.length ? medidor(c, 'Sobra', true) : '') + '</div></div>' +
+        '<div class="folha-acoes">' + (f ? '<button data-falta>' + f + '</button>' : '<button class="btn-cheio" data-segue data-muda>Está certo, salvar</button>') + '</div>';
+    }
+    // A pessoa abriu e mudou essa parte: as dúvidas dela já foram vistas.
+    function visto(n) { var c = [['cliente'], ['produto', 'dinheiro'], ['quando', 'dinheiro']][n]; lido.duvidas = lido.duvidas.filter(function (d) { return c.indexOf(d.campo) < 0; }); }
+    function escolher(i) {
+      var x = lido.soltos[i], pode = s.itens.filter(function (it) { return L.linha(s, it, s.canais[cn], x.un); });
+      var c2 = A.camada(A.topo(qtd(x.un) + ' ' + x.nome) + '<p class="sub">Qual produto do seu cardápio é esse?</p>' + pode.map(function (it) { return '<button class="op" data-e="' + s.itens.indexOf(it) + '"><span>' + esc(it.nome) + '</span><i class="seta"></i></button>'; }).join(''));
+      c2.onclick = function (e) {
+        var b = e.target.closest('button'); if (e.target === c2 || (b && b.hasAttribute('data-fechar'))) return A.tirarCamada(c2);
+        if (!b || !b.getAttribute('data-e')) return;
+        var l = L.linha(s, s.itens[+b.getAttribute('data-e')], s.canais[cn], x.un, x.preco, x.de), ja = p.itens.filter(function (y) { return y.nome === l.nome; })[0];
+        if (ja) { ja.vendas += l.vendas; ja.un += l.un; } else p.itens.push(l);
+        lido.soltos.splice(i, 1); if (!lido.soltos.length) visto(1); A.tirarCamada(c2); desenhar();
+      };
+    }
+
     function salvar() {
       ler();
       var c = P.conta(p);
@@ -215,6 +293,7 @@ var MGTelasPedidos = function (A, G) {
       G.por('pedidos', p); A.tirarCamada(cam); vista = 'pedidos'; diaVisto = ''; filtro = p.situacao === 'orcamento' ? 'orcamento' : 'abertos'; A.pintar();
       if (novo) camadaVer(p.id); else A.recado('Pedido salvo.');
     }
+    function conferirItens() { return A.erroEm(cam, p.itens.some(function (l) { return !(l.vendas > 0); }) ? 'Diga a quantidade ou toque em - para tirar.' : (p.itens.some(function (l) { return !(l.preco >= 0); }) ? 'O preço não pode ser negativo.' : (p.itens.length > 60 ? 'Cabem até 60 produtos por pedido.' : ''))); }
     cam.onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
       function at(n) { return b.getAttribute(n); }
@@ -222,8 +301,18 @@ var MGTelasPedidos = function (A, G) {
         if (mexeu && !b.classList.contains('armado')) { b.classList.add('armado'); b.textContent = 'Descartar?'; return; }
         return A.tirarCamada(cam);
       }
+      if (at('data-foto') !== null) return $('#p_foto', cam).click();
+      if (at('data-colar') !== null) return telaColar(cam._texto);
+      if (at('data-lertexto') !== null) return lerTexto($('[data-c=colado]', cam).value.trim());
+      if (at('data-amao') !== null) { vez++; lido = null; k = 0; return desenhar(); }
+      if (at('data-ver') !== null) { var im = $('img', b).src, v2 = A.camada(A.topo('Imagem') + '<img class="inteira" src="' + im + '" alt="Imagem enviada">'); v2.onclick = function (e) { if (e.target === v2 || e.target.closest('[data-fechar]')) A.tirarCamada(v2); }; return; }
+      if (at('data-falta') !== null) { var al = $('.solto', cam) || $('.falta', cam); if (al) al.scrollIntoView({ block: 'center' }); return; }
+      if (at('data-parte') !== null) { k = +at('data-parte'); return desenhar(); }
+      if (at('data-escolhe') !== null) return escolher(+at('data-escolhe'));
+      if (at('data-fora') !== null) { lido.soltos.splice(+at('data-fora'), 1); if (!lido.soltos.length) visto(1); return desenhar(); }
+      if (at('data-confere') !== null) { ler(); if (k === 1 && conferirItens()) return; visto(k); k = 3; return desenhar(); }
       if (at('data-volta') !== null) { ler(); k--; return desenhar(); }
-      if (at('data-cli')) { var x = G.um('clientes', at('data-cli')); p.cliente_id = x.id; p.cliente_nome = x.nome; tel = x.telefone; mexeu = true; k = 1; return desenhar(); }
+      if (at('data-cli')) { var x = G.um('clientes', at('data-cli')); p.cliente_id = x.id; p.cliente_nome = x.nome; tel = x.telefone; mexeu = true; if (lido) visto(0); k = lido ? 3 : 1; return desenhar(); }
       if (at('data-canal') !== null) {
         cn = +at('data-canal'); p.canal = s.canais[cn].nome; mexeu = true;
         // Trocou a forma de venda: taxa, custo e preço certo se refazem. Preço combinado à mão fica.
@@ -240,7 +329,7 @@ var MGTelasPedidos = function (A, G) {
       if (at('data-sinal')) { ler(); recebido = P.cent(P.conta(p).total * +at('data-sinal')); $('#p_rec', cam).value = recebido ? A.dfmt(recebido) : ''; return marcar(); }
       if (at('data-segue') !== null) {
         if (k === 0) { if (!p.cliente_nome) return; k = 1; return desenhar(); }
-        if (k === 1) { if (A.erroEm(cam, p.itens.some(function (l) { return !(l.vendas > 0); }) ? 'Diga a quantidade ou toque em - para tirar.' : (p.itens.some(function (l) { return !(l.preco >= 0); }) ? 'O preço não pode ser negativo.' : (p.itens.length > 60 ? 'Cabem até 60 produtos por pedido.' : '')))) return; k = 2; return desenhar(); }
+        if (k === 1) { if (conferirItens()) return; k = 2; return desenhar(); }
         salvar();
       }
     };
