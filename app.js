@@ -132,7 +132,10 @@
           esc(TERMOS[id].desc + tem) + '</span></button>';
       }).join('') + '</div>' +
       '<p class="aviso">Números de exemplo: faça a conta com os seus.</p>' +
-      '<p class="sub centro">Você entrou como ' + esc(conta.email) + '. <button class="link" data-sair>Sair</button></p>';
+      '<p class="sub centro">Você entrou como ' + esc(conta.email) + '. <button class="link" data-sair>Sair</button></p>' +
+      // Com o teste terminado, quem não escolheu ramo não abre nenhum e não chega aos Ajustes: apaga a conta por aqui.
+      (travado() ? '<p class="sub centro"><button class="link" data-apagar-conta>Apagar a minha conta</button></p>' +
+        '<p class="sub centro"><a href="privacidade.html" target="_blank" rel="noopener">Privacidade: o que a gente guarda</a></p>' : '');
     $$('[data-neg]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-neg');
