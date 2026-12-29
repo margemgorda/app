@@ -2,7 +2,7 @@
 // Veio do protótipo da etapa 0 (manual_precificacao/app/prototipo); a conta é a mesma, em motor.js.
 (function () {
   'use strict';
-  var M = MGMotor, V = MGValida, N = MGNuvem;
+  var M = MGMotor, V = MGValida, N = MGNuvem, U = MGUso;
 
   var OUTRO = {
     id: 'outro', nome: 'Outro negócio', cor: ['#132A44', '#0E9F6E'],
@@ -96,7 +96,7 @@
     document.documentElement.style.setProperty('--destaque', cor[1]);
     $('meta[name=theme-color]').setAttribute('content', cor[0]);
     $('#topo-seg').textContent = s ? s.nome : '';
-    pintarFaixa();
+    pintarFaixa(); $('#tela').setAttribute('data-uso', 'escolher_ramo');
     if (!s) { telaInicio(); $('#abas').innerHTML = ''; return; }
     var t = termos();
     var abas = [['precos', 'Preços']];
@@ -108,11 +108,12 @@
       return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba || (t.pedidos && a[0] === 'ajustes' && aba === 'canais') ? 'on' : '') + '">' + a[1] + '</button>';
     }).join('');
     ({ pedidos: T.pedidos, producao: T.producao, precos: telaPrecos, insumos: telaInsumos, canais: telaCanais, ajustes: telaAjustes })[aba]();
+    $('#tela').setAttribute('data-uso', aba === 'pedidos' ? T.vista() : (aba === 'insumos' && t.preparo ? subaba : aba));
     // Com pedidos na barra de baixo, os canais moram dentro de Ajustes.
     if (t.pedidos && (aba === 'ajustes' || aba === 'canais')) $('#tela h1').insertAdjacentHTML('afterend', '<div class="sub-abas">' + [['ajustes', 'Geral'], ['canais', 'Canais de venda']].map(function (a) {
       return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba ? 'on' : '') + '">' + a[1] + '</button>';
     }).join('') + '</div>');
-    if (travado()) $$('#tela input, #tela select').forEach(function (el) { el.disabled = true; });
+    if (travado()) $$('#tela input:not(#aj_uso), #tela select').forEach(function (el) { el.disabled = true; });
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-aba]');
@@ -199,14 +200,15 @@
   }
 
   // ---------- camadas: uma tela por cima da outra, sem perder o que está embaixo ----------
-  function camada(html) {
-    var d = document.createElement('div'); d.className = 'folha camada'; d.setAttribute('role', 'dialog');
+  // uso = o nome da tela na contagem (uso.js). Cadastro novo termina em _novo ou _nova: assim dá para ver onde a pessoa desiste.
+  function camada(html, uso) {
+    var d = document.createElement('div'); d.className = 'folha camada'; d.setAttribute('role', 'dialog'); d.setAttribute('data-uso', uso || 'outra');
     d.innerHTML = '<div class="folha-in">' + html + '</div>';
     document.body.appendChild(d); document.body.style.overflow = 'hidden';
     return d;
   }
   function tirarCamada(d) {
-    d.remove();
+    U.fechou(d); d.remove();
     if (!temFolha()) { document.body.style.overflow = ''; setTimeout(depoisDaFolha, 0); }
   }
   function temFolha() { return !$('#folha').hidden || !!$('.camada'); }
@@ -226,6 +228,7 @@
   function erroEm(cam, frase) {
     var el = $('.erro', cam);
     if (!frase) { if (el) el.remove(); return false; }
+    U.aviso(frase);
     if (!el) { el = document.createElement('p'); el.className = 'erro'; el.setAttribute('role', 'alert'); $('.folha-acoes', cam).before(el); }
     el.textContent = frase; el.scrollIntoView({ block: 'center' });
     return true;
@@ -314,7 +317,7 @@
     pintarLista();
   }
   function camadaEscolha(ficha, ehPreparo, pronto) {
-    var marcados = [], cam = camada(topoFolha('O que mais vai aqui?') + '<div data-lista></div><div class="folha-acoes"><button class="btn-cheio" data-ok disabled>Marque na lista</button></div>');
+    var marcados = [], cam = camada(topoFolha('O que mais vai aqui?') + '<div data-lista></div><div class="folha-acoes"><button class="btn-cheio" data-ok disabled>Marque na lista</button></div>', 'escolher');
     escolha($('[data-lista]', cam), marcados, { ehPreparo: ehPreparo, jaTem: ficha.map(chaveDe), mudou: function (n) {
       var ok = $('[data-ok]', cam); ok.disabled = !n; ok.textContent = n ? 'Adicionar (' + n + ')' : 'Marque na lista';
     } });
@@ -433,7 +436,7 @@
     if (t.receita) it.rende = null;
     var passos = ['nome'].concat(t.semInsumos ? [] : ['oque', 'quanto'], ['dados', 'preco']);
     var mods = estado.atual === 'outro' ? [] : modelo(estado.atual).itens.filter(function (m) { return !s.itens.some(function (x) { return semAcento(x.nome) === semAcento(m.nome); }); });
-    var cam = camada(''); cam.classList.add('passos');
+    var cam = camada('', 'produto_novo'); cam.classList.add('passos');
 
     function ir(p) { k = passos.indexOf(p); desenhar(); }
     function desenhar() {
@@ -500,7 +503,7 @@
       else if (p === 'dados') { lerCampos(c, it); if (erroEm(cam, faltaRende(it) || V.item(it))) return; }
       else {
         if (erroEm(cam, V.item(it) || cabe(-1, s.itens, 500))) return;
-        s.itens.push(it); gravar(); tirarCamada(cam); pintar(); recado(it.nome + ' está salvo.'); return;
+        s.itens.push(it); gravar(); U.fez('produto_novo', cam); tirarCamada(cam); pintar(); recado(it.nome + ' está salvo.'); return;
       }
       k++; desenhar();
     }
@@ -562,7 +565,7 @@
         '<button class="btn-mini" data-escala="0.5">Pela metade</button><p class="sub" id="nota-escala" hidden></p></details>' : '');
     }
     html += '<h2>Para fechar a conta</h2>' + camposItem(it) + '<h2>Preço certo</h2><div id="prev"></div><div class="folha-acoes"><button class="btn-perigo" id="excluir">Excluir</button><button class="btn-cheio" id="salvar">Salvar</button></div>';
-    abrirFolha(html);
+    abrirFolha(html, 'produto');
     var folha = $('#folha');
     var arv = t.semInsumos ? null : montarArvore($('#ficha'), it, false, function () { previa(); });
     function lerForm() { it.nome = $('#f_nome').value.trim(); lerCampos(folha, it); if (arv) arv.ler(); }
@@ -603,7 +606,7 @@
         lerForm();
         if (!it.nome) { $('#f_nome').focus(); return erroFolha('Falta o nome.'); }
         if (erroFolha(faltaQtd(it) || faltaRende(it) || V.item(it) || repetido(s.itens, idx, it.nome, 'um ' + t.item))) return;
-        s.itens[idx] = it; gravar(); fecharFolha(); pintar();
+        s.itens[idx] = it; gravar(); U.fez('produto'); fecharFolha(); pintar();
       }
     };
   }
@@ -641,7 +644,7 @@
   function salvarCadastro(cam, tipo, idx, lista, x, volta) {
     var s = seg(), afetados = idx >= 0 ? itensCom(s, tipo, x.id) : [], antes = precosDe(s, afetados);
     if (idx >= 0) lista[idx] = x; else lista.push(x);
-    gravar(); tirarCamada(cam); pintar();
+    gravar(); U.fez((tipo === 'insumo' ? 'compra' : 'receita') + (idx >= 0 ? '' : '_nova'), cam); tirarCamada(cam); pintar();
     if (volta) { if (afetados.length) recado('Salvo. Vale para ' + quantos(afetados.length, termos().item) + '.'); volta(x); }
     else if (afetados.length) folhaMudou(s, afetados, antes, x);
   }
@@ -664,7 +667,7 @@
       '<div class="grid2">' + campoC('rende', 'Quanto vem?', idx < 0 ? '' : nfmt(mostra[0]), x.compra) +
       campoMedida(mostra[1], [['unidade', 'unidades'], ['g', 'g'], ['kg', 'kg'], ['ml', 'ml'], ['litro', 'litros'], ['uso', t.rende]]) + '</div><div class="resumo"></div>' +
       (usos ? '<p class="sub" style="margin-top:10px">Entra em ' + esc(usos) + '.</p>' : '') +
-      '<div class="folha-acoes">' + (idx >= 0 ? '<button class="btn-perigo" data-muda data-apaga>Excluir</button>' : '') + '<button class="btn-cheio" data-muda data-salva>Salvar</button></div>');
+      '<div class="folha-acoes">' + (idx >= 0 ? '<button class="btn-perigo" data-muda data-apaga>Excluir</button>' : '') + '<button class="btn-cheio" data-muda data-salva>Salvar</button></div>', idx >= 0 ? 'compra' : 'compra_nova');
     function c(n) { return $('[data-c=' + n + ']', cam); }
     function ler() {
       var g = paraGuardar(num(c('rende').value), c('medida').value);
@@ -711,7 +714,7 @@
       '<div class="grid2" data-rende>' + campoC('rende', 'Quanto dá no total?', parte ? nfmt(mostra[0]) : '') + campoMedida(parte ? mostra[1] : 'g', [['g', 'g'], ['kg', 'kg'], ['ml', 'ml'], ['litro', 'litros'], ['unidade', 'unidades'], ['porção', 'porções']]) + '</div>' +
       '<details' + (+p.minutos ? ' open' : '') + '><summary>Contar o tempo para fazer</summary>' + campoC('minutos', 'Minutos', +p.minutos ? nfmt(p.minutos) : '', 'só se não contou no ' + t.item) + '</details><div class="resumo"></div>' +
       (usos ? '<p class="sub" style="margin-top:10px">Entra em ' + esc(usos) + '.</p>' : '') +
-      '<div class="folha-acoes">' + (idx >= 0 ? '<button class="btn-perigo" data-muda data-apaga>Excluir</button>' : '') + '<button class="btn-cheio" data-muda data-salva>Salvar</button></div>');
+      '<div class="folha-acoes">' + (idx >= 0 ? '<button class="btn-perigo" data-muda data-apaga>Excluir</button>' : '') + '<button class="btn-cheio" data-muda data-salva>Salvar</button></div>', idx >= 0 ? 'receita' : 'receita_nova');
     function c(n) { return $('[data-c=' + n + ']', cam); }
     var arv = montarArvore($('[data-arvore]', cam), p, true, function () { previa(); });
     function ler() {
@@ -767,7 +770,7 @@
     });
     if (!mudou) html += '<p class="sub">Com o arredondamento para ,90, nenhum preço mudou.</p>';
     html += '<div class="folha-acoes"><button class="btn-cheio" data-fechar>Entendi</button></div>';
-    abrirFolha(html);
+    abrirFolha(html, 'o_que_mudou');
     var folha = $('#folha');
     folha.oninput = null; folha.onchange = null;
     folha.onclick = function (e) { if (e.target.closest('[data-fechar]') || e.target === folha) fecharFolha(); };
@@ -805,7 +808,7 @@
       '<label for="f_fonte">Página oficial da taxa</label><input type="text" id="f_fonte" value="' + esc(c.fonte || '') + '" placeholder="https://...">' +
       (c.fonte ? '<p class="sub" style="margin-top:6px"><a href="' + esc(c.fonte) + '" target="_blank" rel="noopener">Abrir a página oficial</a></p>' : '') +
       '<p class="sub" style="margin-top:6px">Mudou a comissão, o pagamento ou a taxa fixa? A data passa a ser a de hoje.</p>' +
-      '<div class="folha-acoes">' + (idx >= 0 ? '<button class="btn-perigo" id="excluir">Excluir</button>' : '') + '<button class="btn-cheio" id="salvar">Salvar</button></div>');
+      '<div class="folha-acoes">' + (idx >= 0 ? '<button class="btn-perigo" id="excluir">Excluir</button>' : '') + '<button class="btn-cheio" id="salvar">Salvar</button></div>', idx >= 0 ? 'canal' : 'canal_novo');
     var folha = $('#folha');
     folha.oninput = null; folha.onchange = null;
     folha.onclick = function (e) {
@@ -832,7 +835,7 @@
         c.obs = $('#f_obs').value.trim();
         if (erroFolha(V.canal(c) || cabe(idx, s.canais, 30))) return;
         if (idx >= 0) s.canais[idx] = c; else s.canais.push(c);
-        gravar(); fecharFolha(); pintar();
+        gravar(); U.fez(idx >= 0 ? 'canal' : 'canal_novo', folha); fecharFolha(); pintar();
       }
     };
   }
@@ -867,9 +870,17 @@
       '<div class="card"><h2 style="margin-top:0">Sua conta</h2><p class="sub">' + esc(conta.email) + '<br>' + esc(fraseConta()) + '</p>' +
       '<button class="btn-linha" data-sair>Sair deste aparelho</button>' +
       '<button class="btn-linha btn-perigo" data-apagar-conta style="margin-top:8px">Apagar a minha conta</button>' +
+      (MG_CONFIG.uso ? '<label class="check"><input type="checkbox" id="aj_uso"' + (U.ligado() ? ' checked' : '') + '>Contar o meu uso para melhorar o app</label><p class="sub">Conta as telas que você abre e por quanto tempo, os botões em que toca, os avisos e os defeitos. Também quantos cadastros você salva ou deixa no meio. Nunca o que você digita.</p>' : '') +
       '<p class="sub centro"><a href="privacidade.html" target="_blank" rel="noopener">Privacidade: o que a gente guarda</a></p></div>';
     $('#tela').innerHTML = html;
   }
+  document.addEventListener('change', function (e) {
+    var el = e.target; if (el.id !== 'aj_uso' || !conta) return;
+    var quer = el.checked; el.disabled = true;
+    U.ligar(quer).then(function () { recado(quer ? 'Contagem ligada. Obrigado por ajudar.' : 'Contagem desligada. O que já tinha sido contado foi apagado.'); },
+      function (x) { el.checked = !quer; recado(x && x.rede ? 'Sem internet. Confira a conexão e tente de novo.' : 'Não deu para mudar agora. Tente de novo em alguns minutos.'); })
+      .then(function () { el.disabled = false; });
+  });
   function campoAj(path, rot, val, tipo, dica) {
     return '<label>' + esc(rot) + (dica ? ' <small>' + esc(dica) + '</small>' : '') + '</label><input type="text" inputmode="decimal" data-aj="' + path + '" data-tipo="' + tipo + '" value="' + esc(val) + '">';
   }
@@ -903,10 +914,11 @@
   });
 
   // ---------- folha ----------
-  function abrirFolha(html) { var f = $('#folha'); f.innerHTML = '<div class="folha-in">' + html + '</div>'; f.hidden = false; document.body.style.overflow = 'hidden'; }
-  function fecharFolha() { var f = $('#folha'); f.hidden = true; f.innerHTML = ''; f.onclick = f.oninput = f.onchange = null; if (!$('.camada')) document.body.style.overflow = ''; setTimeout(depoisDaFolha, 0); }
+  function abrirFolha(html, uso) { var f = $('#folha'); f._fez = false; f.setAttribute('data-uso', uso || 'outra'); f.innerHTML = '<div class="folha-in">' + html + '</div>'; f.hidden = false; document.body.style.overflow = 'hidden'; }
+  function fecharFolha() { var f = $('#folha'); U.fechou(f); f.hidden = true; f.innerHTML = ''; f.onclick = f.oninput = f.onchange = null; if (!$('.camada')) document.body.style.overflow = ''; setTimeout(depoisDaFolha, 0); }
   function erroFolha(frase) {
     if (!frase) return false;
+    U.aviso(frase);
     var el = $('#erro-folha'), acoes = $('#folha .folha-acoes');
     if (!el) { el = document.createElement('p'); el.id = 'erro-folha'; el.className = 'erro'; el.setAttribute('role', 'alert'); acoes.parentNode.insertBefore(el, acoes); }
     el.textContent = frase; el.scrollIntoView({ block: 'center' });
@@ -915,7 +927,7 @@
   function cabe(idx, lista, max) { return idx < 0 && lista.length >= max ? 'Chegou ao limite de ' + max + ' nesta lista.' : ''; }
   var relogioRecado;
   function recado(frase) {
-    var el = $('#recado'); el.textContent = frase; el.hidden = false;
+    var el = $('#recado'); el.textContent = frase; el.hidden = false; U.aviso(frase, true);
     clearTimeout(relogioRecado); relogioRecado = setTimeout(function () { el.hidden = true; }, 6000);
   }
 
@@ -969,7 +981,7 @@
         : 'A assinatura ainda não abriu. Fale com a gente, e a gente avisa e manda o link quando abrir. Diga o e-mail que você usa aqui: <b>' + esc(conta.email) + '</b>') + '</p>' +
       '<div class="folha-acoes sobre">' + (C.assinar ? '<a class="btn btn-cheio" href="' + esc(C.assinar) + '" target="_blank" rel="noopener">Assinar</a>'
         : '<a class="btn btn-cheio" href="' + esc(C.direct) + '" target="_blank" rel="noopener">Falar no direct do Instagram</a><a class="btn" href="mailto:' + esc(C.email) + '?subject=' + encodeURIComponent('Quero continuar no app') + '">Falar por e-mail</a>') + '</div>' +
-      '<p class="sub centro">Não quer continuar? Não precisa fazer nada. Os seus números ficam guardados' + ate + ' e depois são apagados.</p>');
+      '<p class="sub centro">Não quer continuar? Não precisa fazer nada. Os seus números ficam guardados' + ate + ' e depois são apagados.</p>', 'assinar');
     $('#folha').onclick = function (ev) { if (ev.target.closest('[data-fechar]') || ev.target === this) fecharFolha(); };
   }
   document.addEventListener('click', function (e) { if (conta && e.target.closest('[data-assinar]')) folhaAssinar(); });
@@ -1060,7 +1072,7 @@
     abrirFolha('<h2>Qual versão fica?</h2><p class="sub">Os seus números de ' + esc(nome) + ' foram mudados em outro aparelho em ' + dia(conflito.atualizado_em) +
       ' às ' + hora(conflito.atualizado_em) + ', e este aparelho tem mudanças que ainda não tinham subido. A que não ficar será apagada.</p>' +
       '<button class="btn-cheio btn-linha" data-fica="nuvem">Ficar com a do outro aparelho</button>' +
-      '<button class="btn-linha" data-fica="aqui" style="margin-top:8px">Ficar com a deste aparelho</button>');
+      '<button class="btn-linha" data-fica="aqui" style="margin-top:8px">Ficar com a deste aparelho</button>', 'conflito');
     $('#folha').onclick = function (e) {
       var b = e.target.closest('[data-fica]'); if (!b) return;
       if (b.getAttribute('data-fica') === 'nuvem') aceitar(conflito);
@@ -1108,7 +1120,7 @@
   // ---------- entrar e sair ----------
   function abrirConta(sessao) {
     conta = { id: sessao.id, email: sessao.email };
-    estado = lerLocal() || novoEstado(); lembrar(); G.abrir(conta.id);
+    estado = lerLocal() || novoEstado(); lembrar(); G.abrir(conta.id); U.abrir(conta.id, N);
     if (G.lista('pedidos', estado.atual).length) aba = 'pedidos';
     if (estado.carregado) pintar(); else telaCarregando();
     atualizar().catch(function (e) {
@@ -1140,7 +1152,7 @@
     abrirFolha(topoFolha('Apagar a minha conta') + '<p>Apaga agora o seu login, os seus números, os seus clientes e os seus pedidos, em todos os negócios. <b>Não dá para desfazer.</b></p><p class="sub" style="margin-top:8px">Usa o app em outros aparelhos? Antes, toque em Sair deste aparelho em cada um. Apagar aqui não tira a cópia que ficou neles.</p>' +
       (a.pago_ate ? '<div class="aviso">Você tem uma assinatura. Cancele a cobrança na Kiwify antes: apagar a conta aqui não cancela o pagamento.</div>' : '') +
       '<label for="ac_email">Para confirmar, digite o seu e-mail <small>' + esc(email) + '</small></label><input type="email" id="ac_email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
-      '<div class="folha-acoes"><button class="btn-perigo" id="ac_vai">Apagar tudo</button><button class="btn-cheio" data-fechar>Não apagar</button></div>');
+      '<div class="folha-acoes"><button class="btn-perigo" id="ac_vai">Apagar tudo</button><button class="btn-cheio" data-fechar>Não apagar</button></div>', 'apagar_conta');
     $('#folha').onclick = function (ev) { if (ev.target.closest('[data-fechar]') || ev.target === this) fecharFolha(); };
     $('#ac_vai').onclick = function () {
       var b = this;
@@ -1157,7 +1169,7 @@
     };
   });
   function fecharConta() {
-    primeira = true;
+    U.fechar(); primeira = true;
     clearTimeout(relogioEnvio); G.fechar(); conta = null; conflito = null; deNovo = false; estado = novoEstado(); memo = {}; aba = 'precos';
     $$('.camada').forEach(function (d) { d.remove(); }); document.body.style.overflow = '';
     if (!$('#folha').hidden) fecharFolha();

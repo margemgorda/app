@@ -10,5 +10,6 @@ var MG_CONFIG = {
   direct: 'https://ig.me/m/margemgorda',
   email: 'contato.margemgorda@gmail.com',
   foto: true,       // pedido por foto. Só ligar depois de publicar o servidor (supabase/functions/ler-pedido) e pôr a chave da IA
+  uso: true,        // contagem de uso (uso.js). Só ligar depois da migration 20261229143000_uso
   robo: '0x4AAAAAAHGKXAyya69I4EKx'           // chave do site no Cloudflare Turnstile (pública). Vazia = proteção contra robô desligada
 };

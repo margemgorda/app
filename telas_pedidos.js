@@ -2,7 +2,7 @@
 // Cor sempre com palavra ou sinal junto: verde = certo, laranja = olhar, vermelho = problema.
 var MGTelasPedidos = function (A, G) {
   'use strict';
-  var P = MGPedidos, M = MGMotor, L = MGLeitura, $ = A.$, $$ = A.$$, esc = A.esc, brl = A.brl;
+  var P = MGPedidos, M = MGMotor, L = MGLeitura, U = MGUso, $ = A.$, $$ = A.$$, esc = A.esc, brl = A.brl;
   var vista = 'pedidos', filtro = 'abertos', diaVisto = '', mesVisto = '', prazo = '7', aberto = {};
   var SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -93,7 +93,7 @@ var MGTelasPedidos = function (A, G) {
 
   // ---------- pedido novo ou mudança: uma pergunta por tela ----------
   function camadaPedido(p, novo) {
-    var s = A.seg(), k = 0, recebido = 0, tel = '', cn, cam = A.camada(''), mexeu = false, lido = null, vez = 0;
+    var s = A.seg(), k = 0, recebido = 0, tel = '', cn, cam = A.camada('', novo ? 'pedido_novo' : 'pedido_editar'), mexeu = false, lido = null, vez = 0;
     cam.classList.add('passos');
     p = p || { id: G.novoId(), segmento: A.segmento(), cliente_id: null, cliente_nome: '', situacao: 'confirmado', entrega_dia: '', entrega_hora: '', modo: 'retirada', canal: s.canais[A.canalVisto()].nome, itens: [], pagamentos: [], desconto: 0, frete: 0, obs: '' };
     cn = Math.max(0, s.canais.map(function (c) { return c.nome; }).indexOf(p.canal));
@@ -210,18 +210,18 @@ var MGTelasPedidos = function (A, G) {
     }
 
     // ---------- pedido por foto: a IA preenche, a pessoa confere e salva ----------
-    function tela(html, acoes) {
+    function tela(html, acoes, passo) {
       cam.oninput = cam.onchange = null;
-      $('.folha-in', cam).innerHTML = '<div class="passo-topo"><button class="btn-mini" data-amao>Voltar</button><span></span><button class="btn-mini" data-fechar>Fechar</button></div><div class="passo">' + html + '</div><div class="folha-acoes">' + (acoes || '') + '</div>';
+      $('.folha-in', cam).innerHTML = '<div class="passo-topo"><button class="btn-mini" data-amao>Voltar</button><span></span><button class="btn-mini" data-fechar>Fechar</button></div><div class="passo" data-passo="' + passo + '">' + html + '</div><div class="folha-acoes">' + (acoes || '') + '</div>';
     }
     function telaColar(texto) {
-      tela('<h2>Cole a conversa</h2><p class="sub">No WhatsApp, segure uma mensagem, marque as outras do pedido e toque em copiar. No iPhone, se não der, mande um print. Cole só a parte do pedido: se o texto for muito comprido, o fim é cortado.</p><textarea data-c="colado" maxlength="' + L.TEXTO + '" rows="9" aria-label="Texto da conversa" placeholder="Ex.: Oi, quero 1 cento de brigadeiro para sábado às 15h">' + esc(texto || '') + '</textarea>', '<button class="btn-cheio" data-lertexto disabled>Ler o pedido</button>');
+      tela('<h2>Cole a conversa</h2><p class="sub">No WhatsApp, segure uma mensagem, marque as outras do pedido e toque em copiar. No iPhone, se não der, mande um print. Cole só a parte do pedido: se o texto for muito comprido, o fim é cortado.</p><textarea data-c="colado" maxlength="' + L.TEXTO + '" rows="9" aria-label="Texto da conversa" placeholder="Ex.: Oi, quero 1 cento de brigadeiro para sábado às 15h">' + esc(texto || '') + '</textarea>', '<button class="btn-cheio" data-lertexto disabled>Ler o pedido</button>', 'colar');
       var t = $('[data-c=colado]', cam), b = $('[data-lertexto]', cam);
       function ve() { b.disabled = t.value.trim().length < 8; }
       cam.oninput = function () { mexeu = true; ve(); }; ve(); t.focus();
     }
     function miniaturas(l) { return l.length ? '<div class="minis">' + l.map(function (x, i) { return '<button data-ver="' + i + '" aria-label="Ver a imagem ' + (i + 1) + '"><img src="' + x + '" alt=""></button>'; }).join('') + '</div>' : ''; }
-    function lendo(l) { tela(miniaturas(l) + '<div class="lendo" role="status"><i></i><b>Lendo o pedido...</b><span>Leva alguns segundos.</span></div>'); }
+    function lendo(l) { tela(miniaturas(l) + '<div class="lendo" role="status"><i></i><b>Lendo o pedido...</b><span>Leva alguns segundos.</span></div>', '', 'lendo'); }
     function lerImagem(arquivos) {
       var minha = ++vez, fotos = []; lendo(fotos);
       L.preparar(arquivos).then(function (l) { fotos = l; if (minha === vez) { lendo(l); return pedirLeitura(minha, { imagens: l.map(function (x) { return x.split(',')[1]; }) }, l, ''); } }).catch(function (e) { naoDeu(minha, e, fotos, ''); });
@@ -229,19 +229,22 @@ var MGTelasPedidos = function (A, G) {
     function lerTexto(t) { var minha = ++vez; lendo([]); pedirLeitura(minha, { texto: t }, [], t).catch(function (e) { naoDeu(minha, e, [], t); }); }
     // Só o nome dos produtos e a data vão junto. Nada dos clientes nem dos outros pedidos sai do app.
     function pedirLeitura(minha, corpo, fotos, texto) {
+      U.mais(corpo.imagens ? 'foto:mandou_imagem' : 'foto:mandou_texto');
       var itens = s.itens.slice(0, 200); corpo.hoje = hoje(); corpo.produtos = itens.map(function (x) { return x.nome.slice(0, 120); });
       return MGNuvem.lerPedido(corpo).then(function (r) {
         if (minha !== vez || !cam.isConnected) return;
         var d = L.traduzir(r.leitura, { seg: s, itens: itens, canal: s.canais[cn], clientes: clientes(), hoje: hoje() });
         if (!d.achou) throw { frase: 'Não achei nenhum pedido aí. Mande a parte da conversa ou do papel que diz o que a pessoa quer.' };
         for (var c in d.p) p[c] = d.p[c];
-        tel = d.tel; recebido = d.recebido; lido = { fotos: fotos, texto: texto, soltos: d.soltos, duvidas: d.duvidas, total: d.total, restam: r.restam }; mexeu = true; k = 3; desenhar();
+        tel = d.tel; recebido = d.recebido; lido = { fotos: fotos, texto: texto, soltos: d.soltos, duvidas: d.duvidas, total: d.total, restam: r.restam }; mexeu = true; k = 3; desenhar(); U.mais('foto:leu');
       });
     }
+    function motivoDe(e) { e = e || {}; return e.rede ? 'sem_internet' : (/^(limite|cheio|acesso|login|ocupado|grande|ruim|falhou)$/.test(e.motivo) ? e.motivo : (e.frase ? 'sem_pedido_ou_imagem' : 'outro')); }
     function naoDeu(minha, e, fotos, texto) {
       if (minha !== vez || !cam.isConnected || (e && e.caiu)) return;
       tela(miniaturas(fotos) + '<h2>Não deu para ler</h2><p class="sub">' + esc((e && e.frase) || (e && e.rede ? 'Sem internet agora. Confira a conexão e tente de novo.' : L.frase(e && e.motivo))) + '</p><input type="file" id="p_foto" accept="image/*" multiple hidden>',
-        '<button data-amao>Preencher à mão</button><button class="btn-cheio" ' + (texto ? 'data-colar' : 'data-foto') + '>Tentar de novo</button>');
+        '<button data-amao>Preencher à mão</button><button class="btn-cheio" ' + (texto ? 'data-colar' : 'data-foto') + '>Tentar de novo</button>', 'nao_leu');
+      U.mais('foto:nao_leu.' + motivoDe(e));
       $('#p_foto', cam).onchange = function () { if (this.files.length) lerImagem(this.files); }; lido = null; cam._texto = texto;
     }
     function duvidasDe(campos) { return lido.duvidas.filter(function (d) { return campos.indexOf(d.campo) >= 0; }); }
@@ -267,7 +270,7 @@ var MGTelasPedidos = function (A, G) {
     function visto(n) { var c = [['cliente'], ['produto', 'dinheiro'], ['quando', 'dinheiro']][n]; lido.duvidas = lido.duvidas.filter(function (d) { return c.indexOf(d.campo) < 0; }); }
     function escolher(i) {
       var x = lido.soltos[i], pode = s.itens.filter(function (it) { return L.linha(s, it, s.canais[cn], x.un); });
-      var c2 = A.camada(A.topo(qtd(x.un) + ' ' + x.nome) + '<p class="sub">Qual produto do seu cardápio é esse?</p>' + pode.map(function (it) { return '<button class="op" data-e="' + s.itens.indexOf(it) + '"><span>' + esc(it.nome) + '</span><i class="seta"></i></button>'; }).join(''));
+      var c2 = A.camada(A.topo(qtd(x.un) + ' ' + x.nome) + '<p class="sub">Qual produto do seu cardápio é esse?</p>' + pode.map(function (it) { return '<button class="op" data-e="' + s.itens.indexOf(it) + '"><span>' + esc(it.nome) + '</span><i class="seta"></i></button>'; }).join(''), 'escolher_produto');
       c2.onclick = function (e) {
         var b = e.target.closest('button'); if (e.target === c2 || (b && b.hasAttribute('data-fechar'))) return A.tirarCamada(c2);
         if (!b || !b.getAttribute('data-e')) return;
@@ -290,7 +293,7 @@ var MGTelasPedidos = function (A, G) {
       else if (tel !== cl.telefone) { cl.telefone = tel; G.por('clientes', cl); }
       if (novo && recebido > 0) p.pagamentos = [{ valor: recebido, dia: hoje() }];
       if (P.aberto(p)) p.situacao = P.andamento(p) >= 1 - 1e-9 ? 'pronto' : 'confirmado';
-      G.por('pedidos', p); A.tirarCamada(cam); vista = 'pedidos'; diaVisto = ''; filtro = p.situacao === 'orcamento' ? 'orcamento' : 'abertos'; A.pintar();
+      G.por('pedidos', p); U.fez(novo ? 'pedido_novo' : 'pedido_editar', cam); if (lido) U.mais('foto:salvou'); A.tirarCamada(cam); vista = 'pedidos'; diaVisto = ''; filtro = p.situacao === 'orcamento' ? 'orcamento' : 'abertos'; A.pintar();
       if (novo) camadaVer(p.id); else A.recado('Pedido salvo.');
     }
     function conferirItens() { return A.erroEm(cam, p.itens.some(function (l) { return !(l.vendas > 0); }) ? 'Diga a quantidade ou toque em - para tirar.' : (p.itens.some(function (l) { return !(l.preco >= 0); }) ? 'O preço não pode ser negativo.' : (p.itens.length > 60 ? 'Cabem até 60 produtos por pedido.' : ''))); }
@@ -305,9 +308,9 @@ var MGTelasPedidos = function (A, G) {
       if (at('data-colar') !== null) return telaColar(cam._texto);
       if (at('data-lertexto') !== null) return lerTexto($('[data-c=colado]', cam).value.trim());
       if (at('data-amao') !== null) { vez++; lido = null; k = 0; return desenhar(); }
-      if (at('data-ver') !== null) { var im = $('img', b).src, v2 = A.camada(A.topo('Imagem') + '<img class="inteira" src="' + im + '" alt="Imagem enviada">'); v2.onclick = function (e) { if (e.target === v2 || e.target.closest('[data-fechar]')) A.tirarCamada(v2); }; return; }
+      if (at('data-ver') !== null) { var im = $('img', b).src, v2 = A.camada(A.topo('Imagem') + '<img class="inteira" src="' + im + '" alt="Imagem enviada">', 'imagem'); v2.onclick = function (e) { if (e.target === v2 || e.target.closest('[data-fechar]')) A.tirarCamada(v2); }; return; }
       if (at('data-falta') !== null) { var al = $('.solto', cam) || $('.falta', cam); if (al) al.scrollIntoView({ block: 'center' }); return; }
-      if (at('data-parte') !== null) { k = +at('data-parte'); return desenhar(); }
+      if (at('data-parte') !== null) { k = +at('data-parte'); U.mais('foto:mudou_' + ['cliente', 'produto', 'entrega'][k]); return desenhar(); }
       if (at('data-escolhe') !== null) return escolher(+at('data-escolhe'));
       if (at('data-fora') !== null) { lido.soltos.splice(+at('data-fora'), 1); if (!lido.soltos.length) visto(1); return desenhar(); }
       if (at('data-confere') !== null) { ler(); if (k === 1 && conferirItens()) return; visto(k); k = 3; return desenhar(); }
@@ -353,7 +356,7 @@ var MGTelasPedidos = function (A, G) {
     return 'https://wa.me/' + (t.length >= 10 ? (t.length <= 11 ? '55' + t : t) : '') + '?text=' + encodeURIComponent(mensagem(p));
   }
   function camadaVer(id) {
-    var cam = A.camada('');
+    var cam = A.camada('', 'pedido');
     function desenhar() {
       var p = G.um('pedidos', id); if (!p) return A.tirarCamada(cam);
       var c = P.conta(p), ab = P.aberto(p) || p.situacao === 'entregue', rol = $('.folha-in', cam).scrollTop;
@@ -428,7 +431,7 @@ var MGTelasPedidos = function (A, G) {
       '<label for="cl_obs">Observação <small>do que gosta, alergia, endereço</small></label><input type="text" id="cl_obs" maxlength="500" autocomplete="off" value="' + esc(c.obs) + '">' +
       (r && r.n ? medidor(r.s, 'Sobra com ' + c.nome + ' em 12 meses') : '') + (r && r.todos.length ? '<h2>Pedidos</h2>' + r.todos.slice(0, 30).map(function (p) { return '<p class="cli-d">' + esc(grande(nomeDia(p.entrega_dia))) + '</p>' + cartao(p, h); }).join('') : '') +
       (id ? '<button class="btn-linha" data-pede data-muda>Novo pedido para ' + esc(c.nome) + '</button>' : '') +
-      '<div class="folha-acoes">' + (id ? '<button class="btn-perigo" data-exclui data-muda>Excluir</button>' : '') + '<button class="btn-cheio" data-salvacli data-muda>Salvar</button></div>');
+      '<div class="folha-acoes">' + (id ? '<button class="btn-perigo" data-exclui data-muda>Excluir</button>' : '') + '<button class="btn-cheio" data-salvacli data-muda>Salvar</button></div>', id ? 'cliente' : 'cliente_novo');
     cam.onclick = function (e) {
       if (e.target === cam) return A.tirarCamada(cam);
       var b = e.target.closest('button'); if (!b) return;
@@ -444,7 +447,7 @@ var MGTelasPedidos = function (A, G) {
         if (A.erroEm(cam, !nome ? 'Falta o nome.' : (t && (t.length < 10 || t.length > 15) ? 'Confira o WhatsApp: DDD e número.' : (clientes().some(function (x) { return x.id !== c.id && A.semAcento(x.nome) === A.semAcento(nome); }) ? 'Já existe um cliente com esse nome.' : '')))) return;
         var mudouNome = id && nome !== c.nome; c.nome = nome; c.telefone = t; c.obs = $('#cl_obs', cam).value.trim(); G.por('clientes', c);
         if (mudouNome) resumoDe(c).todos.forEach(function (p) { p = G.um('pedidos', p.id); p.cliente_nome = nome; G.por('pedidos', p); });
-        A.tirarCamada(cam); A.pintar(); A.recado(nome + ' está salvo.');
+        U.fez(id ? 'cliente' : 'cliente_novo', cam); A.tirarCamada(cam); A.pintar(); A.recado(nome + ' está salvo.');
       }
     };
   }
@@ -543,8 +546,8 @@ var MGTelasPedidos = function (A, G) {
   function conflito() {
     var c = G.conflito(); if (!c) return;
     var nome = c.linha.cliente_nome || c.linha.nome, cam = A.camada('<h2>Qual versão fica?</h2><p class="sub">' + (c.t === 'pedidos' ? 'O pedido de ' : 'O cadastro de ') + esc(nome) + ' foi mudado em outro aparelho, e este também mudou. A versão que não ficar será apagada.</p>' +
-      '<button class="btn-cheio btn-linha" data-fica="nuvem">Ficar com a do outro aparelho</button><button class="btn-linha" data-fica="aqui" style="margin-top:8px">Ficar com a deste aparelho</button>');
+      '<button class="btn-cheio btn-linha" data-fica="nuvem">Ficar com a do outro aparelho</button><button class="btn-linha" data-fica="aqui" style="margin-top:8px">Ficar com a deste aparelho</button>', 'conflito');
     cam.onclick = function (e) { var b = e.target.closest('[data-fica]'); if (!b) return; G.resolver(b.getAttribute('data-fica') === 'nuvem'); A.tirarCamada(cam); A.pintar(); };
   }
-  return { pedidos: telaPedidos, producao: telaProducao, conflito: conflito };
+  return { pedidos: telaPedidos, producao: telaProducao, conflito: conflito, vista: function () { return vista; } };
 };

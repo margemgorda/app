@@ -9,12 +9,12 @@ var MGNuvem = (function () {
   function ler() { try { return JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { return null; } }
   function guardar(s) { if (s) localStorage.setItem(CHAVE, JSON.stringify(s)); else localStorage.removeItem(CHAVE); }
 
-  function http(metodo, caminho, corpo, token, extra, espera) {
+  function http(metodo, caminho, corpo, token, extra, espera, saindo) {
     var h = { apikey: K, 'Content-Type': 'application/json' };
     if (token) h.Authorization = 'Bearer ' + token;
     for (var k in (extra || {})) h[k] = extra[k];
     var corte = new AbortController(), relogio = setTimeout(function () { corte.abort(); }, espera || 20000);
-    return fetch(U + caminho, { method: metodo, headers: h, body: corpo === undefined ? undefined : JSON.stringify(corpo), signal: corte.signal, cache: 'no-store' })
+    return fetch(U + caminho, { method: metodo, headers: h, body: corpo === undefined ? undefined : JSON.stringify(corpo), signal: corte.signal, cache: 'no-store', keepalive: !!saindo })
       .then(function (r) {
         return r.text().then(function (t) {
           var d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
@@ -139,6 +139,18 @@ var MGNuvem = (function () {
         if (!r.ok || !r.dados || !r.dados.leitura) throw { motivo: (r.dados && r.dados.motivo) || 'falhou' };
         return r.dados;
       });
+    },
+    // Contagem de uso: nunca renova o acesso nem derruba ninguém. Se o acesso venceu, o lote espera a próxima vez.
+    somarUso: function (lote, saindo) {
+      var s = ler();
+      if (!s || s.vence - Date.now() < 30000) return Promise.reject({ rede: true });
+      return http('POST', '/rest/v1/rpc/somar_uso', lote, s.token, null, 20000, saindo).then(function (r) {
+        if (!r.ok) throw { rede: r.status === 401 || r.status === 429 || r.status >= 500 };
+        return r.dados;
+      });
+    },
+    medirUso: function (quer) {
+      return pedir('POST', '/rest/v1/rpc/medir_uso', { p_quer: quer }).then(function (r) { if (!r.ok) throw { resposta: r }; });
     },
     tirarLinha: function (tabela, id) { return pedir('DELETE', '/rest/v1/' + tabela + '?select=id&id=eq.' + id, undefined, { Prefer: 'return=representation' }); }
   };
