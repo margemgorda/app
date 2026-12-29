@@ -870,14 +870,14 @@
       '<div class="card"><h2 style="margin-top:0">Sua conta</h2><p class="sub">' + esc(conta.email) + '<br>' + esc(fraseConta()) + '</p>' +
       '<button class="btn-linha" data-sair>Sair deste aparelho</button>' +
       '<button class="btn-linha btn-perigo" data-apagar-conta style="margin-top:8px">Apagar a minha conta</button>' +
-      (MG_CONFIG.uso ? '<label class="check"><input type="checkbox" id="aj_uso"' + (U.ligado() ? ' checked' : '') + '>Contar o meu uso para melhorar o app</label><p class="sub">Conta as telas que você abre e por quanto tempo, os botões em que toca, os avisos e os defeitos. Também quantos cadastros você salva ou deixa no meio. Nunca o que você digita.</p>' : '') +
+      (MG_CONFIG.uso ? '<label class="check"><input type="checkbox" id="aj_uso"' + (U.ligado() ? ' checked' : '') + '>Sistema de melhoria contínua</label><p class="sub">Esta opção ativada nos permite aperfeiçoar o sistema com base no uso real.</p>' : '') +
       '<p class="sub centro"><a href="privacidade.html" target="_blank" rel="noopener">Privacidade: o que a gente guarda</a></p></div>';
     $('#tela').innerHTML = html;
   }
   document.addEventListener('change', function (e) {
     var el = e.target; if (el.id !== 'aj_uso' || !conta) return;
     var quer = el.checked; el.disabled = true;
-    U.ligar(quer).then(function () { recado(quer ? 'Contagem ligada. Obrigado por ajudar.' : 'Contagem desligada. O que já tinha sido contado foi apagado.'); },
+    U.ligar(quer).then(function () { recado(quer ? 'Melhoria contínua ligada. Obrigado por ajudar.' : 'Melhoria contínua desligada.'); },
       function (x) { el.checked = !quer; recado(x && x.rede ? 'Sem internet. Confira a conexão e tente de novo.' : 'Não deu para mudar agora. Tente de novo em alguns minutos.'); })
       .then(function () { el.disabled = false; });
   });
