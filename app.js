@@ -938,7 +938,7 @@
   }
   function fraseTrava() {
     var a = estado.situacao || {};
-    return (a.pago_ate ? 'O seu acesso venceu em ' + dia(a.pago_ate + 'T12:00:00') + '.' : 'Os seus 7 dias grátis terminaram.') +
+    return (a.pago_ate ? 'O seu acesso venceu em ' + dia(a.pago_ate + 'T12:00:00') + '.' : 'O seu teste grátis terminou.') +
       ' Os seus números ficam guardados' + (a.guarda_ate ? ' até ' + dia(a.guarda_ate + 'T12:00:00') : '') + ' e você pode ver tudo, mas não dá para mudar.';
   }
   function fraseConta() {
@@ -962,7 +962,7 @@
     var ate = a.guarda_ate ? ' até ' + dia(a.guarda_ate + 'T12:00:00') : '';
     var fim = a.teste_fim ? new Date(a.teste_fim) : null;
     abrirFolha(topoFolha(preso ? 'Quer continuar?' : 'E depois do teste?') +
-      '<p>' + (preso ? esc(a.pago_ate ? 'O seu acesso venceu em ' + dia(a.pago_ate + 'T12:00:00') + '.' : 'Os seus 7 dias grátis terminaram.') + (n ? ' Você já anotou ' + n + (n === 1 ? ' pedido' : ' pedidos') + ' aqui.' : '')
+      '<p>' + (preso ? esc(a.pago_ate ? 'O seu acesso venceu em ' + dia(a.pago_ate + 'T12:00:00') + '.' : 'O seu teste grátis terminou.') + (n ? ' Você já anotou ' + n + (n === 1 ? ' pedido' : ' pedidos') + ' aqui.' : '')
         : 'O seu teste vai até ' + dia(fim) + ' às ' + hora(fim) + '. Você não pôs cartão, então nada é cobrado sozinho.') + '</p>' +
       '<div class="card assina"><b class="preco">' + esc(C.preco) + '</b> <span>por mês</span><p class="sub">O app inteiro, em todos os seus aparelhos. Só se você quiser continuar.</p></div>' +
       '<p class="sub">' + (C.assinar ? 'Na compra, use o mesmo e-mail daqui: <b>' + esc(conta.email) + '</b>. A gente libera o seu acesso em até 1 dia útil depois do pagamento. A cobrança se repete todo mês, até você cancelar.'
