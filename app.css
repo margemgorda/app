@@ -342,6 +342,10 @@ input+.medidor{margin-top:14px}
 .rec{margin-top:10px}
 .recebi{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
 .zap{display:block;text-align:center;text-decoration:none;background:#0B7D57;border-color:#0B7D57;color:#fff;padding:14px}
+.zaps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.zaps b{grid-column:1/-1;font-size:.85rem}
+.zap[data-mandaimg],.zap[data-baixaimg]{width:100%;margin:12px 0 6px}
+.recibo{border:1px solid var(--linha)}
 .tres-b button{flex:1;padding:12px 6px;font-size:.88rem}
 
 .rosca-c{display:flex;align-items:center;gap:18px}

@@ -344,19 +344,49 @@ var MGTelasPedidos = function (A, G) {
   // ---------- ver o pedido ----------
   function telefone(t) { t = String(t || ''); return t.length === 11 ? '(' + t.slice(0, 2) + ') ' + t.slice(2, 7) + '-' + t.slice(7) : (t.length === 10 ? '(' + t.slice(0, 2) + ') ' + t.slice(2, 6) + '-' + t.slice(6) : t); }
   function mensagem(p) {
-    var c = P.conta(p), l = [p.situacao === 'pronto' ? 'Oi, ' + p.cliente_nome + '! O seu pedido está pronto:' : (p.situacao === 'orcamento' ? 'Oi, ' + p.cliente_nome + '! O seu orçamento:' : 'Oi, ' + p.cliente_nome + '! O seu pedido:')];
+    var c = P.conta(p), l = [p.situacao === 'pronto' ? 'Oi, ' + p.cliente_nome + '! O seu pedido está pronto:' : 'Oi, ' + p.cliente_nome + '! O seu ' + ({ orcamento: 'orçamento:', cancelado: 'pedido foi cancelado:' }[p.situacao] || 'pedido:')];
     if (A.loja()) l.unshift('*' + A.loja() + '*');
     p.itens.forEach(function (x) { l.push(qtd(x.un) + ' ' + x.nome + ': ' + brl(x.preco * x.vendas)); });
     if (c.desconto > 0) l.push('Desconto: ' + brl(c.desconto));
     if (c.frete > 0) l.push('Taxa de entrega: ' + brl(c.frete));
     l.push((p.modo === 'entrega' ? 'Entrega: ' : 'Retirada: ') + semanaDe(p.entrega_dia) + ', ' + ddmm(p.entrega_dia) + (p.entrega_hora ? ', às ' + p.entrega_hora : ''));
     l.push('Total: ' + brl(c.total));
-    if (c.pago > 0) l.push('Recebido: ' + brl(c.pago), c.falta > 0 ? 'Falta: ' + brl(c.falta) : 'Está tudo pago.');
+    if (c.pago > 0) l.push('Recebido: ' + brl(c.pago));
+    if (c.pago > 0 && p.situacao !== 'cancelado') l.push(c.falta > 0 ? 'Falta: ' + brl(c.falta) : 'Está tudo pago.');      // cancelado não cobra
     return l.join('\n');
   }
   function linkZap(p) {
     var cl = p.cliente_id && G.um('clientes', p.cliente_id), t = cl ? cl.telefone : '';
     return 'https://wa.me/' + (t.length >= 10 ? (t.length <= 11 ? '55' + t : t) : '') + '?text=' + encodeURIComponent(mensagem(p));
+  }
+  // O mesmo pedido em imagem, com o nome da loja. O link do WhatsApp só leva texto: a imagem vai pelo compartilhar do celular.
+  var INTEIRO = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  function recibo(p) {
+    var c = P.conta(p), d = p.entrega_dia.split('-'), extras = [];
+    if (c.desconto > 0) extras.push(['Desconto', '- ' + brl(c.desconto)]);
+    if (c.frete > 0) extras.push(['Taxa de entrega', brl(c.frete)]);
+    return {
+      cor: A.seg().cor, loja: A.loja(), selo: { orcamento: 'Orçamento', pronto: 'Pedido pronto', entregue: 'Pedido entregue', cancelado: 'Pedido cancelado' }[p.situacao] || 'Pedido', cliente: p.cliente_nome,
+      quando: (p.modo === 'entrega' ? 'Entrega: ' : 'Retirada: ') + INTEIRO[new Date(+d[0], +d[1] - 1, +d[2]).getDay()] + ', ' + ddmm(p.entrega_dia) + (p.entrega_hora ? ', às ' + p.entrega_hora : ''),
+      itens: p.itens.map(function (x) { return [qtd(x.un) + ' ' + x.nome, brl(x.preco * x.vendas)]; }), extras: extras, total: brl(c.total),
+      conta: c.pago > 0 && (c.falta > 0 || p.situacao === 'cancelado') ? [['Recebido', brl(c.pago)]] : [],
+      fim: c.pago > 0 && p.situacao !== 'cancelado' ? (c.falta > 0 ? ['Falta ' + brl(c.falta), 'falta'] : ['Está tudo pago', 'ok']) : null
+    };
+  }
+  function camadaImagem(p) {
+    var tela = MGRecibo.desenhar(recibo(p)), nome = 'pedido-' + (A.semAcento(p.cliente_nome).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cliente') + '.png', arq = MGRecibo.arquivo(tela, nome), pode = MGRecibo.podeMandar(arq), foto = tela.toDataURL('image/png');
+    var cam = A.camada(A.topo('Imagem do pedido') + (A.loja() ? '' : '<div class="aviso">Falta o nome da loja. Ponha em Ajustes, em "Sua loja", e ele aparece aqui.</div>') +
+      (pode ? '<button class="btn zap" data-mandaimg>Mandar imagem</button><p class="sub">Escolha o WhatsApp e depois o contato.</p>'
+        : '<a class="btn zap" data-baixaimg href="' + foto + '" download="' + nome + '">Baixar imagem</a><p class="sub">No celular, segure o dedo na imagem para salvar ou mandar.</p>') +
+      '<img class="inteira recibo" src="' + foto + '" alt="' + esc('Pedido em imagem: ' + p.cliente_nome + ', ' + brl(P.conta(p).total)) + '">', 'pedido_imagem');
+    cam.onclick = function (e) {
+      var b = e.target.closest('button');
+      if (e.target === cam || (b && b.hasAttribute('data-fechar'))) return A.tirarCamada(cam);
+      if (b && b.hasAttribute('data-mandaimg')) navigator.share({ files: [arq] }).catch(function (x) {
+        if (x && x.name === 'AbortError') return;      // fechou o compartilhar sem mandar
+        A.recado('Não deu para abrir a tela de compartilhar. Segure o dedo na imagem para salvar ou mandar.');
+      });
+    };
   }
   function camadaVer(id) {
     var cam = A.camada('', 'pedido');
@@ -376,7 +406,7 @@ var MGTelasPedidos = function (A, G) {
         (p.situacao === 'cancelado' ? '' : '<div class="card rec"><div class="par forte"><span>' + (c.falta > 0 ? 'Falta receber' : 'Tudo recebido') + '</span><b class="' + (c.falta > 0 ? 'deve' : 'quite') + '">' + brl(Math.max(0, c.falta)) + '</b></div>' + p.pagamentos.map(function (x, i) {
           return '<div class="par"><span>Recebido em ' + ddmm(x.dia) + '</span><b>' + brl(x.valor) + ' <button class="link" data-despaga="' + i + '" data-muda>tirar</button></b></div>';
         }).join('') + (c.falta > 0 ? '<div class="recebi"><input type="text" inputmode="decimal" data-c="valor" aria-label="Valor recebido" value="' + A.dfmt(c.falta) + '"><button class="btn-cheio" data-recebi data-muda>Recebi</button></div>' : '') + '</div>') +
-        '<a class="btn zap" href="' + esc(linkZap(p)) + '" target="_blank" rel="noopener">Mandar no WhatsApp</a>' +
+        '<div class="zaps"><b>Mandar no WhatsApp</b><button class="btn zap" data-imagem>Imagem</button><a class="btn zap" href="' + esc(linkZap(p)) + '" target="_blank" rel="noopener">Texto</a></div>' +
         '<div class="folha-acoes tres-b"><button class="btn-perigo" data-exclui data-muda>Excluir</button>' + (p.situacao === 'cancelado' ? '' : '<button data-situ="cancelado" data-muda>Cancelar pedido</button>') + '<button class="btn-cheio" data-edita data-muda>Editar</button></div>';
       $('.folha-in', cam).scrollTop = rol;
     }
@@ -399,6 +429,7 @@ var MGTelasPedidos = function (A, G) {
         p.pagamentos.push({ valor: v, dia: hoje() }); return salva(p);
       }
       if (b.hasAttribute('data-despaga')) { p.pagamentos.splice(+b.getAttribute('data-despaga'), 1); return salva(p); }
+      if (b.hasAttribute('data-imagem')) return camadaImagem(p);
       if (b.hasAttribute('data-edita')) { A.tirarCamada(cam); return camadaPedido(p, false); }
       if (b.hasAttribute('data-exclui')) {
         if (!b.classList.contains('armado')) { b.classList.add('armado'); b.textContent = 'Toque de novo'; return; }
