@@ -105,15 +105,15 @@
     else { abas.push(['canais', 'Canais'], ['ajustes', 'Ajustes']); if (aba === 'pedidos' || aba === 'producao') aba = 'precos'; }
     if (t.semInsumos && aba === 'insumos') aba = 'precos';
     $('#abas').innerHTML = abas.map(function (a) {
-      return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba || (t.pedidos && a[0] === 'ajustes' && aba === 'canais') ? 'on' : '') + '">' + a[1] + '</button>';
+      return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba || (a[0] === 'ajustes' && (aba === 'contas' || (t.pedidos && aba === 'canais'))) ? 'on' : '') + '">' + a[1] + '</button>';
     }).join('');
-    ({ pedidos: T.pedidos, producao: T.producao, precos: telaPrecos, insumos: telaInsumos, canais: telaCanais, ajustes: telaAjustes })[aba]();
+    ({ pedidos: T.pedidos, producao: T.producao, precos: telaPrecos, insumos: telaInsumos, canais: telaCanais, ajustes: telaAjustes, contas: K.tela })[aba]();
     $('#tela').setAttribute('data-uso', aba === 'pedidos' ? T.vista() : (aba === 'insumos' && t.preparo ? subaba : aba));
-    // Com pedidos na barra de baixo, os canais moram dentro de Ajustes.
-    if (t.pedidos && (aba === 'ajustes' || aba === 'canais')) $('#tela h1').insertAdjacentHTML('afterend', '<div class="sub-abas">' + [['ajustes', 'Geral'], ['canais', 'Canais de venda']].map(function (a) {
+    // Dentro de Ajustes moram as contas do mês e, com pedidos na barra de baixo, também os canais.
+    if (aba === 'ajustes' || aba === 'contas' || (t.pedidos && aba === 'canais')) $('#tela h1').insertAdjacentHTML('afterend', '<div class="sub-abas">' + [['ajustes', 'Geral']].concat(t.pedidos ? [['canais', 'Canais']] : [], [['contas', 'Contas do mês']]).map(function (a) {
       return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba ? 'on' : '') + '">' + a[1] + '</button>';
     }).join('') + '</div>');
-    if (MG_CONFIG.conversa && aba !== 'ajustes' && aba !== 'canais') $('#tela').insertAdjacentHTML('beforeend', F.botao);
+    if (MG_CONFIG.conversa && aba !== 'ajustes' && aba !== 'canais' && aba !== 'contas') $('#tela').insertAdjacentHTML('beforeend', F.botao);
     if (travado()) $$('#tela input:not(#aj_uso), #tela select').forEach(function (el) { el.disabled = true; });
   }
   // O nome da loja no alto do app. O título da página também muda: é o nome que o celular sugere ao pôr o app na tela inicial.
@@ -188,7 +188,7 @@
       html += '<div class="card toque" data-item="' + i + '"><div class="linha-preco"><div><b>' + esc(it.nome) + '</b><span>' + esc(sub) + '</span></div><div class="preco">' + dir + '</div></div>' +
         (semCusto(it, c) ? '' : avisoHoje(s, it)) + '</div>';
     });
-    html += '<button class="btn-cheio mais" id="novo-item">+ Novo ' + esc(t.item) + '</button>';
+    html += '<button class="btn-cheio mais" id="novo-item">+ Novo ' + esc(t.item) + '</button>' + (s.itens.length ? '<p class="sub centro"><button class="link" data-promocao>Vai dar desconto? Veja quanto custa</button></p>' : '');
     $('#tela').innerHTML = html;
     $$('[data-ver]').forEach(function (b) {
       b.onclick = function () {
@@ -1029,9 +1029,9 @@
   function campoAj(path, rot, val, tipo, dica) {
     return '<label>' + esc(rot) + (dica ? ' <small>' + esc(dica) + '</small>' : '') + '</label><input type="text" inputmode="decimal" data-aj="' + path + '" data-tipo="' + tipo + '" value="' + esc(val) + '">';
   }
-  function poe(obj, path, v) { var p = path.split('.'); for (var i = 0; i < p.length - 1; i++) obj = obj[p[i]]; obj[p[p.length - 1]] = v; }
+  function poe(obj, path, v) { var p = path.split('.'); for (var i = 0; i < p.length - 1; i++) obj = obj[p[i]] || (obj[p[i]] = {}); obj[p[p.length - 1]] = v; }
   document.addEventListener('change', function (e) {
-    if (!seg() || aba !== 'ajustes') return;
+    if (!seg() || (aba !== 'ajustes' && aba !== 'contas')) return;
     var el = e.target, s = seg();
     if (el.id === 'aj_modo') { s.config.horaModo = el.value; gravar(); pintar(); return; }
     var path = el.getAttribute('data-aj'); if (!path) return;
@@ -1044,8 +1044,9 @@
     gravar(); pintar();
   });
   document.addEventListener('click', function (e) {
-    if (!seg() || aba !== 'ajustes' || e.target.closest('#folha')) return;
+    if (!seg() || (aba !== 'ajustes' && aba !== 'contas') || e.target.closest('#folha')) return;
     var s = seg(), el = e.target;
+    if (travado() && (el.id === 'add-fixo' || el.id === 'add-eq' || el.hasAttribute('data-tirafixo') || el.hasAttribute('data-tiraeq'))) { recado(fraseTrava()); return; }
     if ((el.id === 'add-fixo' && s.custosFixos.length >= 100) || (el.id === 'add-eq' && s.equipamentos.length >= 100)) { recado('Chegou ao limite de 100 nesta lista.'); return; }
     if (el.id === 'add-fixo') { s.custosFixos.push({ nome: 'Novo custo', valor: 0 }); gravar(); pintar(); }
     else if (el.id === 'add-eq') { s.equipamentos.push({ nome: 'Equipamento', valor: 0, meses: 36 }); gravar(); pintar(); }
@@ -1500,8 +1501,10 @@
   var T = MGTelasPedidos({
     $: $, $$: $$, esc: esc, num: num, brl: brl, nfmt: nfmt, dfmt: dfmt, camada: camada, tirarCamada: tirarCamada, topo: topoFolha, erroEm: erroEm, recado: recado, semAcento: semAcento, maiuscula: maiuscula,
     seg: seg, segmento: function () { return estado.atual; }, canalVisto: function () { return canalVisto(seg()); }, paraMostrar: paraMostrar, novoId: novoId, gravar: gravar,
-    travado: travado, pintar: pintar, temFolha: temFolha, loja: function () { return seg().loja || ''; }
+    travado: travado, pintar: pintar, temFolha: temFolha, loja: function () { return seg().loja || ''; }, noCaixa: function () { return K.noCaixa(); }
   }, G);
+  var K = MGTelasContas({ $: $, $$: $$, esc: esc, brl: brl, dfmt: dfmt, recado: recado, semAcento: semAcento, seg: seg, segmento: function () { return estado.atual; }, canalVisto: function () { return canalVisto(seg()); },
+    termos: termos, gravar: gravar, pintar: pintar, travado: travado, fraseTrava: fraseTrava, abrir: function (a) { aba = a; pintar(); } }, G);
   // Assistente: conversa.js confere o que a IA apontou, telas_conversa.js mostra. Desligado em config.js, o botão não aparece.
   var F = MGTelasConversa({
     $: $, $$: $$, esc: esc, brl: brl, camada: camada, tirarCamada: tirarCamada, recado: recado, avisoHoje: avisoHoje, segmento: function () { return estado.atual; },

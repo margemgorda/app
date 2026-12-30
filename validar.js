@@ -55,7 +55,8 @@ var MGValida = (function () {
       ok(c.profissionais, 0, 1000, true) ? '' : 'O número de profissionais precisa ser maior que zero.',
       ok(c.ocupacao, 0, 1, true) ? '' : 'A ocupação vai de 1 a 100%.',
       vazio(c.custoInsumo) || c.custoInsumo === 'ultimo' || c.custoInsumo === 'medio' ? '' : 'Escolha o último preço ou o preço médio.',
-      s.loja === null || s.loja === undefined || (typeof s.loja === 'string' && s.loja.length <= 60) ? '' : 'O nome da loja pode ter até 60 letras.'
+      s.loja === null || s.loja === undefined || (typeof s.loja === 'string' && s.loja.length <= 60) ? '' : 'O nome da loja pode ter até 60 letras.',
+      mei(c.mei)
     ]);
     if (e) return e;
     (s.custosFixos || []).forEach(function (x) { e = e || valor(x.valor, 'O custo do mês'); });
@@ -63,6 +64,11 @@ var MGValida = (function () {
       e = e || valor(x.valor, 'O valor do equipamento') || (ok(x.meses, 0, 1200, true) ? '' : 'A vida útil precisa ser maior que zero.');
     });
     return e;
+  }
+  function mei(m) {
+    if (m === null || m === undefined) return '';
+    if (typeof m !== 'object' || Array.isArray(m) || !(vazio(m.tipo) || m.tipo === 'com' || m.tipo === 'serv' || m.tipo === 'dois')) return 'Escolha o tipo do seu MEI.';
+    return valor(m.fora, 'O que você vendeu') || (ok(m.abriu, 0, 12) ? '' : 'Escolha o mês em que abriu o MEI.');
   }
   function limites(s) {
     var m = { insumos: 500, preparos: 200, itens: 500, canais: 30, custosFixos: 100, equipamentos: 100 };

@@ -492,3 +492,20 @@ input[type=password]{width:100%;padding:12px;font-size:1rem;font-family:inherit;
 .risco circle{fill:var(--destaque);stroke:#fff;stroke-width:2}
 .risco .med{stroke:var(--suave);stroke-width:1.5;stroke-dasharray:4 4}
 .leg{font-size:.76rem;margin:4px 0 0}
+
+/* contas do mês, desconto e MEI (30/12) */
+.mini-tabela .val{width:34%}
+.mini-tabela .tira{width:44px}
+.mini-tabela .tira .x{min-width:40px;min-height:40px}
+.sub-abas [data-aba=contas]{flex:1.35;white-space:nowrap}
+.comuns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+.comuns .btn-mini{padding:10px 12px}
+.fio.f-olha i{background:#D9731F}
+.fio.f-ruim i{background:var(--erro)}
+.andou{margin-top:4px}
+.andou .fio{margin-top:8px}
+.nota-ok,.nota-olha{border-radius:12px;padding:12px 14px;margin-top:12px;font-size:.95rem}
+.nota-ok{background:#DDF1E8;color:#075E41}
+.nota-olha{background:#FCEBDD;color:#7A3A08}
+#promocao{scroll-margin-top:80px}
+#promocao .sub-abas button{padding:11px 2px}

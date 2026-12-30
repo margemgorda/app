@@ -45,6 +45,7 @@ function MGComMedida(s) {
 }
 function MGComArvore(seg) {
   var s = MGComMedida(JSON.parse(JSON.stringify(seg)));
+  (s.custosFixos || []).forEach(function (c) { c.nome = c.nome.replace(' (vem da aba MEI 2027)', ''); });   // no app não tem aba
   if (!MG_PREPAROS[s.id]) return s;
   s.preparos = s.preparos || [];
   MG_PREPAROS[s.id].forEach(function (m) {

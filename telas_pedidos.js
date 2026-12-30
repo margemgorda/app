@@ -520,7 +520,8 @@ var MGTelasPedidos = function (A, G) {
       (c.faltaAntes > 0 ? '<div class="par"><span>Falta receber de meses anteriores</span><b class="deve">' + brl(c.faltaAntes) + '</b></div>' : '') +
       (c.falta + c.faltaAntes > 0 ? '<button class="btn-linha" data-filtro="receber">Ver quem falta pagar</button>' : '') + '</div>';
     if (c.produtos.length) html += '<div class="card"><h2 class="sem-topo">Quanto cada produto deixou</h2>' + ranking(c.produtos) + '</div>';
-    $('#tela').innerHTML = html + '<p class="sub centro">A venda conta no mês da entrega. As compras do mercado e as contas da casa não entram aqui.</p>';
+    if (m === agora) html += A.noCaixa();
+    $('#tela').innerHTML = html + '<p class="sub centro">A venda conta no mês da entrega. As compras do mercado não entram aqui.</p>';
   }
 
   // ---------- toques nas telas ----------
