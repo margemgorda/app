@@ -9,9 +9,8 @@ var MGTelasConversa = function (A, T, G) {
   function abrir() {
     var o = A.dados(), falas = [], vez = 0, lendo = false, cartao = null;
     var cam = A.camada('<div class="folha-topo"><h2>Assistente</h2><button class="btn-mini" data-fechar>Fechar</button></div><div class="falas" role="log" aria-live="polite">' +
-      '<div class="fala"><p>Escreva do seu jeito o que mudou. Eu mostro como fica e só salvo quando você confirmar.</p><div class="exemplos">' +
-      C.exemplos(o).map(function (t) { return '<button data-exemplo>' + esc(t) + '</button>'; }).join('') + '</div><p class="sub">Prefere falar? Toque no microfone do teclado do celular.</p></div>' +
-      '<p class="sub quem-le">Quem lê é uma inteligência artificial, de uma empresa de fora do Brasil. Ela recebe o que você escrever e as listas do que você compra, faz e vende, com os custos e o preço que você cobra hoje. Os clientes e os pedidos já salvos não vão. <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></p></div>' +
+      '<div class="fala"><p>Sou uma inteligência artificial. Escreva do seu jeito o que mudou. Eu mostro como fica e só salvo quando você confirmar.</p><div class="exemplos">' +
+      C.exemplos(o).map(function (t) { return '<button data-exemplo>' + esc(t) + '</button>'; }).join('') + '</div><p class="sub">Prefere falar? Toque no microfone do teclado do celular.</p></div></div>' +
       '<div class="escreve"><textarea rows="1" maxlength="' + C.TEXTO + '" aria-label="Escreva o que mudou" placeholder="O que mudou?"></textarea><button class="btn-cheio" data-manda data-muda>Enviar</button></div>', 'conversa');
     var caixa = $('textarea', cam), lista = $('.falas', cam);
     cam.classList.add('conversa'); encaixar();

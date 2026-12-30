@@ -62,6 +62,8 @@ input[type=text],select{width:100%;padding:12px;font-size:1rem;font-family:inher
   background:#fff;border:1.5px solid #C9C6C0;border-radius:10px}
 input:focus,select:focus{outline:2px solid var(--destaque);outline-offset:1px;border-color:var(--destaque)}
 .check{display:flex;gap:8px;align-items:center;font-weight:700;font-size:.9rem;margin-top:14px}
+.check a{color:var(--ok)}
+#l_aceito{width:22px;height:22px;flex:none}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;align-items:end}
 .resumo{background:#F1F5F2;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:.88rem}
@@ -422,7 +424,6 @@ input+.medidor{margin-top:14px}
 .solto button{flex:1;padding:11px 6px;font-size:.88rem}
 [data-passo=confere] .placar{position:static}
 [data-falta]{flex:1;border:1.5px solid #D9731F;color:var(--alerta);background:#fff}
-.foto-op a{color:var(--ok)}
 
 /* assistente */
 .fala-op{position:fixed;left:max(14px,calc(50% - 246px));bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;border-radius:99px;padding:15px 18px;font-size:1rem;background:#fff;border:1.5px solid var(--destaque);color:var(--ok);box-shadow:0 6px 18px rgba(15,20,25,.18)}
@@ -444,7 +445,6 @@ input+.medidor{margin-top:14px}
 .fala.salvo{background:#EFF8F3}
 .olha{color:var(--alerta);font-weight:600;font-size:.86rem;margin:6px 0 0!important}
 .olha::before{content:"! ";font-weight:800}
-.quem-le{font-size:.78rem;order:-1}
 .exemplos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .exemplos button{text-align:left;border-color:var(--destaque);color:var(--ok);padding:11px 12px;font-size:.9rem;font-weight:600;border-radius:12px;white-space:normal}
 .exemplos+.sub{margin-top:12px!important}

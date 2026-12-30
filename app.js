@@ -1145,7 +1145,7 @@
       b.classList.add('armado'); agendarEnvio(0); G.enviar();
       b.textContent = 'Há mudanças que ainda não subiram. Toque de novo para sair e perder'; return;
     }
-    localStorage.removeItem(chave()); G.esquecer(); fecharConta(); N.sair(); telaEmail();
+    localStorage.removeItem(chave()); localStorage.removeItem(LEMBRA); G.esquecer(); fecharConta(); N.sair(); telaEmail();
   });
   // Apagar a conta: pede o e-mail digitado, para ninguém apagar sem querer. Vale mesmo com o teste terminado.
   document.addEventListener('click', function (e) {
@@ -1162,7 +1162,7 @@
       b.disabled = true; b.textContent = 'Apagando...'; clearTimeout(relogioEnvio);
       N.apagarConta(email).then(function (foi) {
         if (!foi) throw {};
-        localStorage.removeItem(chave()); G.esquecer(); fecharConta(); telaEmail('', 'A sua conta e tudo o que você digitou foram apagados.');
+        localStorage.removeItem(chave()); localStorage.removeItem(LEMBRA); G.esquecer(); fecharConta(); telaEmail('', 'A sua conta e tudo o que você digitou foram apagados.');
       }).catch(function (x) {
         if (x && x.caiu) return;
         b.disabled = false; b.textContent = 'Apagar tudo';
@@ -1187,20 +1187,28 @@
     try { var p = JSON.parse(localStorage.getItem(ESPERA)); return p && Date.now() - p.quando < 3600000 ? p : null; } catch (e) { return null; }
   }
 
+  // Um aceite só, na entrada: tudo sobre os dados está em privacidade.html, e as outras telas não repetem. Fica marcado neste aparelho até sair da conta.
+  // Sem o aceite não sai código, então toda conta criada a partir daqui aceitou. Mudou a página em algo importante? Troque a data, e o app pergunta de novo na próxima entrada.
+  var ACEITE = '2026-12-30', LEMBRA = 'mg_aceito';
+  function aceitou() { try { return localStorage.getItem(LEMBRA) === ACEITE; } catch (e) { return false; } }
+
   function telaEmail(email, frase) {
     moldura();
     $('#tela').innerHTML = '<h1>Entre com o seu e-mail</h1>' +
       '<p class="sub">A gente manda um código para ele. Não precisa criar senha.</p>' +
       '<form id="f-email" class="card" novalidate><label for="l_email" style="margin-top:0">Seu e-mail</label>' +
       '<input type="email" id="l_email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="254" value="' + esc(email || '') + '">' +
+      '<label class="check"><input type="checkbox" id="l_aceito"' + (aceitou() ? ' checked' : '') + '><span>Li e aceito <a href="privacidade.html" target="_blank" rel="noopener">como o app usa os dados</a></span></label>' +
       '<div id="l_robo" class="robo"></div><p class="erro" id="l_erro" role="alert"' + (frase ? '' : ' hidden') + '>' + esc(frase || '') + '</p>' +
       '<button class="btn-cheio btn-linha" id="l_vai" style="margin-top:14px">Receber o código</button></form>' +
-      '<p class="sub centro">No primeiro acesso você ganha 7 dias grátis, sem cartão. Depois, ' + esc(MG_CONFIG.preco) + ' por mês, só se você quiser.</p><p class="sub centro">O e-mail serve para você entrar e achar os seus números em qualquer aparelho.<br><a href="privacidade.html" target="_blank" rel="noopener">Privacidade: o que a gente guarda</a></p>';
+      '<p class="sub centro">No primeiro acesso você ganha 7 dias grátis, sem cartão. Depois, ' + esc(MG_CONFIG.preco) + ' por mês, só se você quiser.</p><p class="sub centro">O e-mail serve para você entrar e achar os seus números em qualquer aparelho.</p>';
     MGRobo.mostrar($('#l_robo'));
     $('#f-email').onsubmit = function (e) {
       e.preventDefault();
       var v = $('#l_email').value.trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { erroLogin('Confira o e-mail: parece que falta alguma coisa nele.'); $('#l_email').focus(); return; }
+      if (!$('#l_aceito').checked) { erroLogin('Para continuar, marque que você leu e aceita.'); $('#l_aceito').focus(); return; }
+      try { localStorage.setItem(LEMBRA, ACEITE); } catch (x) {}
       ocupado('Mandando...');
       MGRobo.pegar().then(function (prova) { return N.pedirCodigo(v, prova); }).then(function () {
         localStorage.setItem(ESPERA, JSON.stringify({ email: v, quando: Date.now() })); telaCodigo(v);
