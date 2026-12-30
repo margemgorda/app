@@ -113,11 +113,13 @@
     if (t.pedidos && (aba === 'ajustes' || aba === 'canais')) $('#tela h1').insertAdjacentHTML('afterend', '<div class="sub-abas">' + [['ajustes', 'Geral'], ['canais', 'Canais de venda']].map(function (a) {
       return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba ? 'on' : '') + '">' + a[1] + '</button>';
     }).join('') + '</div>');
+    if (MG_CONFIG.conversa && aba !== 'ajustes' && aba !== 'canais') $('#tela').insertAdjacentHTML('beforeend', F.botao);
     if (travado()) $$('#tela input:not(#aj_uso), #tela select').forEach(function (el) { el.disabled = true; });
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-aba]');
     if (b) { aba = b.getAttribute('data-aba'); pintar(); window.scrollTo(0, 0); }
+    else if (e.target.closest('[data-conversar]')) F.abrir();
   });
 
   // ---------- início ----------
@@ -1274,6 +1276,13 @@
     seg: seg, segmento: function () { return estado.atual; }, canalVisto: function () { return canalVisto(seg()); }, paraMostrar: paraMostrar, novoId: novoId, gravar: gravar,
     travado: travado, pintar: pintar, temFolha: temFolha
   }, G);
+  // Assistente: conversa.js confere o que a IA apontou, telas_conversa.js mostra. Desligado em config.js, o botão não aparece.
+  var F = MGTelasConversa({
+    $: $, $$: $$, esc: esc, brl: brl, camada: camada, tirarCamada: tirarCamada, recado: recado, avisoHoje: avisoHoje, segmento: function () { return estado.atual; },
+    dados: function () { var t = termos(); return { seg: seg(), campos: t.campos, canal: canalVisto(seg()), uso: t.rende, pedidos: !!t.pedidos, semInsumos: !!t.semInsumos }; },
+    trocar: function (s) { estado.dados[estado.atual] = s; gravar(); pintar(); },
+    cadastrar: function (nome, volta) { camadaInsumo(-1, { nome: nome, volta: volta }); }
+  }, T, G);
 
   var inicio = N.sessao(), aguarda = pendente();
   if (inicio) abrirConta(inicio); else if (aguarda) telaCodigo(aguarda.email); else telaEmail();

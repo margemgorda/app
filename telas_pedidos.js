@@ -92,13 +92,15 @@ var MGTelasPedidos = function (A, G) {
   }
 
   // ---------- pedido novo ou mudança: uma pergunta por tela ----------
-  function camadaPedido(p, novo) {
+  // d = pedido que já veio montado pelo assistente: abre direto na conferência. salvou é chamado depois de guardar.
+  function camadaPedido(p, novo, d, salvou) {
     var s = A.seg(), k = 0, recebido = 0, tel = '', cn, cam = A.camada('', novo ? 'pedido_novo' : 'pedido_editar'), mexeu = false, lido = null, vez = 0;
     cam.classList.add('passos');
     p = p || { id: G.novoId(), segmento: A.segmento(), cliente_id: null, cliente_nome: '', situacao: 'confirmado', entrega_dia: '', entrega_hora: '', modo: 'retirada', canal: s.canais[A.canalVisto()].nome, itens: [], pagamentos: [], desconto: 0, frete: 0, obs: '' };
     cn = Math.max(0, s.canais.map(function (c) { return c.nome; }).indexOf(p.canal));
     if (p.cliente_id && G.um('clientes', p.cliente_id)) tel = G.um('clientes', p.cliente_id).telefone;
     if (novo && p.cliente_nome) k = 1;
+    if (d) { for (var c in d.p) p[c] = d.p[c]; tel = d.tel; recebido = d.recebido; lido = { fotos: [], texto: '', soltos: d.soltos, duvidas: d.duvidas, total: d.total, conversa: true }; mexeu = true; k = 3; }
     var PASSOS = [passoQuem, passoOque, passoQuando];
 
     function linhaDe(it) { return p.itens.filter(function (l) { return P.produto(s, l) === it; })[0]; }
@@ -293,7 +295,7 @@ var MGTelasPedidos = function (A, G) {
       else if (tel !== cl.telefone) { cl.telefone = tel; G.por('clientes', cl); }
       if (novo && recebido > 0) p.pagamentos = [{ valor: recebido, dia: hoje() }];
       if (P.aberto(p)) p.situacao = P.andamento(p) >= 1 - 1e-9 ? 'pronto' : 'confirmado';
-      G.por('pedidos', p); U.fez(novo ? 'pedido_novo' : 'pedido_editar', cam); if (lido) U.mais('foto:salvou'); A.tirarCamada(cam); vista = 'pedidos'; diaVisto = ''; filtro = p.situacao === 'orcamento' ? 'orcamento' : 'abertos'; A.pintar();
+      G.por('pedidos', p); U.fez(novo ? 'pedido_novo' : 'pedido_editar', cam); if (lido && !lido.conversa) U.mais('foto:salvou'); A.tirarCamada(cam); if (salvou) salvou(); vista = 'pedidos'; diaVisto = ''; filtro = p.situacao === 'orcamento' ? 'orcamento' : 'abertos'; A.pintar();
       if (novo) camadaVer(p.id); else A.recado('Pedido salvo.');
     }
     function conferirItens() { return A.erroEm(cam, p.itens.some(function (l) { return !(l.vendas > 0); }) ? 'Diga a quantidade ou toque em - para tirar.' : (p.itens.some(function (l) { return !(l.preco >= 0); }) ? 'O preço não pode ser negativo.' : (p.itens.length > 60 ? 'Cabem até 60 produtos por pedido.' : ''))); }
@@ -310,7 +312,7 @@ var MGTelasPedidos = function (A, G) {
       if (at('data-amao') !== null) { vez++; lido = null; k = 0; return desenhar(); }
       if (at('data-ver') !== null) { var im = $('img', b).src, v2 = A.camada(A.topo('Imagem') + '<img class="inteira" src="' + im + '" alt="Imagem enviada">', 'imagem'); v2.onclick = function (e) { if (e.target === v2 || e.target.closest('[data-fechar]')) A.tirarCamada(v2); }; return; }
       if (at('data-falta') !== null) { var al = $('.solto', cam) || $('.falta', cam); if (al) al.scrollIntoView({ block: 'center' }); return; }
-      if (at('data-parte') !== null) { k = +at('data-parte'); U.mais('foto:mudou_' + ['cliente', 'produto', 'entrega'][k]); return desenhar(); }
+      if (at('data-parte') !== null) { k = +at('data-parte'); if (!lido.conversa) U.mais('foto:mudou_' + ['cliente', 'produto', 'entrega'][k]); return desenhar(); }
       if (at('data-escolhe') !== null) return escolher(+at('data-escolhe'));
       if (at('data-fora') !== null) { lido.soltos.splice(+at('data-fora'), 1); if (!lido.soltos.length) visto(1); return desenhar(); }
       if (at('data-confere') !== null) { ler(); if (k === 1 && conferirItens()) return; visto(k); k = 3; return desenhar(); }
@@ -549,5 +551,5 @@ var MGTelasPedidos = function (A, G) {
       '<button class="btn-cheio btn-linha" data-fica="nuvem">Ficar com a do outro aparelho</button><button class="btn-linha" data-fica="aqui" style="margin-top:8px">Ficar com a deste aparelho</button>', 'conflito');
     cam.onclick = function (e) { var b = e.target.closest('[data-fica]'); if (!b) return; G.resolver(b.getAttribute('data-fica') === 'nuvem'); A.tirarCamada(cam); A.pintar(); };
   }
-  return { pedidos: telaPedidos, producao: telaProducao, conflito: conflito, vista: function () { return vista; } };
+  return { pedidos: telaPedidos, producao: telaProducao, conflito: conflito, vista: function () { return vista; }, quando: function (p) { return grande(quando(p)); }, rascunho: function (d, salvou) { camadaPedido(null, true, d, salvou); } };
 };

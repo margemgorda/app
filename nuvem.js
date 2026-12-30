@@ -133,6 +133,13 @@ var MGNuvem = (function () {
       var corpo = {}; for (var k in linha) if (k !== 'id') corpo[k] = linha[k];
       return pedir('PATCH', c + '&id=eq.' + linha.id + '&atualizado_em=eq.' + encodeURIComponent(base), corpo, quer);
     },
+    // Assistente: manda a mensagem e as listas e recebe o que mudar. Nada é salvo aqui.
+    conversar: function (corpo) {
+      return pedir('POST', '/functions/v1/conversar', corpo, null, 60000).then(function (r) {
+        if (!r.ok || !r.dados || !r.dados.resposta) throw { motivo: (r.dados && r.dados.motivo) || 'falhou' };
+        return r.dados;
+      });
+    },
     // Pedido por foto: manda a imagem ou o texto e recebe o rascunho. Quem lê é a IA, no servidor.
     lerPedido: function (corpo) {
       return pedir('POST', '/functions/v1/ler-pedido', corpo, null, 90000).then(function (r) {
