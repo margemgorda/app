@@ -1,4 +1,4 @@
-// Conversa com o Supabase: login por código, sessão, leitura e gravação. Sem biblioteca de fora.
+// Conversa com o Supabase: login por código e por senha, sessão, leitura e gravação. Sem biblioteca de fora.
 // Erro de internet vira { rede: true }; o resto volta em { ok, status, dados } para quem chamou decidir.
 var MGNuvem = (function () {
   'use strict';
@@ -26,7 +26,7 @@ var MGNuvem = (function () {
 
   function guardarSessao(d) {
     var s = { token: d.access_token, renova: d.refresh_token, vence: Date.now() + (d.expires_in || 3600) * 1000,
-              id: d.user.id, email: d.user.email };
+              id: d.user.id, email: d.user.email, senha: !!(d.user.user_metadata || {}).senha };   // senha: esta conta já criou a dela
     guardar(s); return s;
   }
 
@@ -66,6 +66,10 @@ var MGNuvem = (function () {
     if (r.status === 429 && cod === 'over_email_send_rate_limit') return 'Muitos pedidos de código agora. Espere alguns minutos e tente de novo.';
     if (r.status === 429) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
     if (cod === 'captcha_failed') return 'Não deu para confirmar que você não é um robô. Espere a caixinha carregar e tente de novo.';
+    if (cod === 'invalid_credentials') return 'E-mail ou senha errados. Ainda não criou a senha ou esqueceu? Toque em "Esqueci ou não tenho senha".';
+    if (cod === 'otp_disabled') return 'Esse e-mail ainda não tem conta. Confira se digitou certo ou toque em "Primeira vez".';
+    if (cod === 'weak_password') return 'Essa senha é fácil de descobrir. Escolha outra.';
+    if (cod === 'reauthentication_needed' || cod === 'current_password_required') return 'Por segurança, saia da conta e toque em "Esqueci ou não tenho senha" para criar outra.';
     if (cod === 'otp_expired') return 'Código errado ou vencido. Confira o último e-mail que chegou ou peça outro.';
     if (cod === 'email_address_invalid' || cod === 'validation_failed') return 'Confira o e-mail: parece que falta alguma coisa nele.';
     return 'Não deu certo agora. Tente de novo em alguns minutos.';
@@ -74,8 +78,9 @@ var MGNuvem = (function () {
   return {
     sessao: ler,
     quandoCair: function (f) { aoCair = f; },
-    pedirCodigo: function (email, prova) {
-      var corpo = { email: email, create_user: true };
+    // soQuemTem: quem esqueceu a senha digitou um e-mail; se ele não tiver conta, avisa em vez de criar uma nova.
+    pedirCodigo: function (email, prova, soQuemTem) {
+      var corpo = { email: email, create_user: !soQuemTem };
       if (prova) corpo.gotrue_meta_security = { captcha_token: prova };
       return http('POST', '/auth/v1/otp', corpo).then(function (r) { if (!r.ok) throw { frase: erroLogin(r) }; });
     },
@@ -83,6 +88,22 @@ var MGNuvem = (function () {
       return http('POST', '/auth/v1/verify', { type: 'email', email: email, token: codigo }).then(function (r) {
         if (!r.ok || !r.dados || !r.dados.access_token) throw { frase: erroLogin(r) };
         return guardarSessao(r.dados);
+      });
+    },
+    entrarComSenha: function (email, senha, prova) {
+      var corpo = { email: email, password: senha };
+      if (prova) corpo.gotrue_meta_security = { captcha_token: prova };
+      return http('POST', '/auth/v1/token?grant_type=password', corpo).then(function (r) {
+        if (!r.ok || !r.dados || !r.dados.access_token) throw { frase: erroLogin(r) };
+        return guardarSessao(r.dados);
+      });
+    },
+    // Cria ou troca a senha de quem já está dentro. O servidor tira a conta dos outros aparelhos, e lá a pessoa entra com a senha nova.
+    criarSenha: function (senha) {
+      return pedir('PUT', '/auth/v1/user', { password: senha, data: { senha: true } }).then(function (r) {
+        if (!r.ok && (r.dados || {}).error_code !== 'same_password') throw { frase: erroLogin(r) };
+        var s = ler(); if (s) { s.senha = true; guardar(s); }
+        return s;
       });
     },
     sair: function () {

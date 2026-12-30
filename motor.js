@@ -3,11 +3,34 @@
 var MGMotor = (function () {
   function n(x) { var v = Number(x); return isFinite(v) ? v : 0; }
 
-  // Custo de cada uso do insumo: preço pago / quanto rende.
-  function custoUso(insumo) {
-    var r = n(insumo.rende);
-    return r > 0 ? n(insumo.preco) / r : 0;
+  // Compras anotadas de um insumo: { dia, preco (de cada), rende (quanto vem em cada), n (quantos) }, da mais antiga para a mais nova.
+  // O preço e o "quanto vem" do cadastro são sempre os da última. O médio pesa pela quantidade: 10 latas a R$ 6 contam mais que 1 a R$ 8.
+  var COMPRAS = 10;
+  function compras(x) { return Array.isArray(x.compras) ? x.compras : []; }
+  function ultimo(x) { var r = n(x.rende); return r > 0 ? n(x.preco) / r : 0; }
+  function medio(x) {
+    var pago = 0, veio = 0;
+    compras(x).forEach(function (c) { var q = n(c.n) > 0 ? n(c.n) : 1; pago += q * n(c.preco); veio += q * n(c.rende); });
+    return veio > 0 ? pago / veio : ultimo(x);
   }
+  // Comprou de novo. semAntes = o preço que estava lá era só o exemplo do app. Se era um preço da pessoa, de antes de o app
+  // guardar as compras, ele entra como a primeira, sem dia, para o médio não esquecer dele.
+  function comprou(x, c, semAntes) {
+    var l = compras(x);
+    if (!l.length && !semAntes && n(x.preco) > 0) l = [{ dia: '', preco: n(x.preco), rende: n(x.rende), n: 1 }];
+    x.compras = l.concat([c]).sort(function (a, b) { return a.dia < b.dia ? -1 : (a.dia > b.dia ? 1 : 0); }).slice(-COMPRAS);
+    return acerta(x);
+  }
+  function acerta(x) { var l = compras(x), u = l[l.length - 1]; if (u) { x.preco = u.preco; x.rende = u.rende; } return x; }
+  // Preço novo sem dizer que comprou: no mesmo dia é correção da compra de hoje; em outro dia é compra nova.
+  function mudouPreco(x, preco, rende, hoje, semAntes) {
+    var l = compras(x), u = l[l.length - 1];
+    if (!u || u.dia !== hoje) return comprou(x, { dia: hoje, preco: preco, rende: rende, n: 1 }, semAntes);
+    u.preco = preco; u.rende = rende; return acerta(x);
+  }
+
+  // Custo de cada uso do insumo: preço pago / quanto rende, pelo último preço ou pelo médio, como a pessoa escolheu.
+  function custoUso(insumo, seg) { return seg && (seg.config || {}).custoInsumo === 'medio' ? medio(insumo) : ultimo(insumo); }
 
   // Desgaste mensal dos equipamentos: valor pago / vida útil em meses.
   function desgaste(seg) {
@@ -42,7 +65,7 @@ var MGMotor = (function () {
   function custoPreparo(seg, p) {
     var total = (p.ficha || []).reduce(function (s, l) {
       var ins = achar(seg.insumos, l.insumo);
-      return s + (ins ? n(l.qtd) * custoUso(ins) : 0);
+      return s + (ins ? n(l.qtd) * custoUso(ins, seg) : 0);
     }, 0) + n(p.minutos) / 60 * valorHora(seg);
     return total / (n(p.rende) > 0 ? n(p.rende) : 1);
   }
@@ -51,7 +74,7 @@ var MGMotor = (function () {
   function custoLinha(seg, l) {
     if (l.preparo) { var p = achar(seg.preparos, l.preparo); return p ? custoPreparo(seg, p) : 0; }
     var ins = achar(seg.insumos, l.insumo);
-    return ins ? custoUso(ins) : 0;
+    return ins ? custoUso(ins, seg) : 0;
   }
 
   function custoFicha(seg, item) {
@@ -104,7 +127,7 @@ var MGMotor = (function () {
     return r;
   }
 
-  return { custoUso: custoUso, desgaste: desgaste, totalFixos: totalFixos, horasVendaveis: horasVendaveis,
+  return { compras: compras, ultimo: ultimo, medio: medio, comprou: comprou, mudouPreco: mudouPreco, acerta: acerta, COMPRAS: COMPRAS, custoUso: custoUso, desgaste: desgaste, totalFixos: totalFixos, horasVendaveis: horasVendaveis,
            valorHora: valorHora, custoFicha: custoFicha, custoPreparo: custoPreparo, custoLinha: custoLinha, custos: custos, preco: preco, noventa: noventa };
 })();
 if (typeof module !== 'undefined') module.exports = MGMotor;

@@ -1,4 +1,4 @@
-// App da Margem Gorda (etapa 1): login por código no e-mail e os números guardados na nuvem.
+// App da Margem Gorda: código no e-mail para criar a conta, senha para voltar, e os números guardados na nuvem.
 // Veio do protótipo da etapa 0 (manual_precificacao/app/prototipo); a conta é a mesma, em motor.js.
 (function () {
   'use strict';
@@ -95,7 +95,7 @@
     document.documentElement.style.setProperty('--escuro', cor[0]);
     document.documentElement.style.setProperty('--destaque', cor[1]);
     $('meta[name=theme-color]').setAttribute('content', cor[0]);
-    $('#topo-seg').textContent = s ? s.nome : '';
+    $('#topo-seg').textContent = s ? s.nome : ''; pintarMarca(s && s.loja);
     pintarFaixa(); $('#tela').setAttribute('data-uso', 'escolher_ramo');
     if (!s) { telaInicio(); $('#abas').innerHTML = ''; return; }
     var t = termos();
@@ -116,6 +116,15 @@
     if (MG_CONFIG.conversa && aba !== 'ajustes' && aba !== 'canais') $('#tela').insertAdjacentHTML('beforeend', F.botao);
     if (travado()) $$('#tela input:not(#aj_uso), #tela select').forEach(function (el) { el.disabled = true; });
   }
+  // O nome da loja no alto do app. O título da página também muda: é o nome que o celular sugere ao pôr o app na tela inicial.
+  var TITULO = document.title;
+  function pintarMarca(loja) {
+    var el = $('#topo .logo');
+    el.className = 'logo' + (loja ? ' loja' : '');
+    el.innerHTML = (loja ? '<b>' + esc(loja) + '</b><small>' : '') + 'Margem <em>Gorda</em>' + (loja ? '</small>' : '');
+    document.title = loja || TITULO;
+  }
+  function nomeLoja(v) { return String(v || '').replace(/[*\s]+/g, ' ').trim().slice(0, 40); }   // o * vira negrito no WhatsApp
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-aba]');
     if (b) { aba = b.getAttribute('data-aba'); pintar(); window.scrollTo(0, 0); }
@@ -123,11 +132,15 @@
   });
 
   // ---------- início ----------
+  var digitouLoja = '';      // a tela pode se refazer enquanto os números chegam da nuvem: o que a pessoa já escreveu fica
   function telaInicio() {
+    var escrevendo = document.activeElement && document.activeElement.id === 'i_loja';
     var ids = MG_SEGMENTOS.map(function (s) { return s.id; }).concat(['outro']);
+    var loja = Object.keys(estado.dados).map(function (k) { return estado.dados[k].loja; }).filter(Boolean)[0] || ''; loja = digitouLoja || loja;
     $('#tela').innerHTML =
       '<h1>Qual é o seu negócio?</h1>' +
       '<p class="sub">O app já abre com números de exemplo do seu ramo. Troque pelos seus e o preço se refaz na hora.</p>' +
+      (travado() ? '' : '<label for="i_loja">Nome da sua loja <small>se quiser</small></label><input type="text" id="i_loja" maxlength="40" autocomplete="organization" value="' + esc(loja) + '"><p class="sub rotulo">E o que você faz?</p>') +
       '<div class="negocios">' + ids.map(function (id) {
         var s = id === 'outro' ? OUTRO : MG_SEGMENTOS.filter(function (x) { return x.id === id; })[0];
         var tem = estado.dados[id] ? ' (seus dados)' : '';
@@ -139,6 +152,8 @@
       // Com o teste terminado, quem não escolheu ramo não abre nenhum e não chega aos Ajustes: apaga a conta por aqui.
       (travado() ? '<p class="sub centro"><button class="link" data-apagar-conta>Apagar a minha conta</button></p>' +
         '<p class="sub centro"><a href="privacidade.html" target="_blank" rel="noopener">Privacidade: o que a gente guarda</a></p>' : '');
+    var cl = $('#i_loja');
+    if (cl) { cl.oninput = function () { digitouLoja = cl.value; }; if (escrevendo) { cl.focus(); cl.setSelectionRange(cl.value.length, cl.value.length); } }
     $$('[data-neg]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-neg');
@@ -146,6 +161,8 @@
           if (travado()) { recado(fraseTrava()); return; }
           estado.dados[id] = modelo(id);
         }
+        var nome = $('#i_loja') ? nomeLoja($('#i_loja').value) : ''; digitouLoja = '';
+        if (nome) estado.dados[id].loja = nome;
         estado.atual = id; aba = 'precos'; gravar(); pintar();
       };
     });
@@ -339,7 +356,7 @@
       var parte = qtd / (p.rende || 1);
       return p.ficha.map(function (l) {
         var x = porId(s.insumos, l.insumo), q = l.qtd * parte;
-        return x ? folhinha(x.nome, un(x) ? nfmt(q) + ' ' + un(x) : nfmt(q) + ' x ' + brlFino(M.custoUso(x)), q * M.custoUso(x)) : '';
+        return x ? folhinha(x.nome, un(x) ? nfmt(q) + ' ' + un(x) : nfmt(q) + ' x ' + brlFino(M.custoUso(x, s)), q * M.custoUso(x, s)) : '';
       }).join('') + (+p.minutos ? folhinha('Tempo para fazer', nfmt(p.minutos * parte) + ' min', p.minutos * parte / 60 * M.valorHora(s)) : '');
     }
     function pintarNos() {
@@ -559,6 +576,20 @@
       '. Abaixo de ' + brl(r.minimo) + (r.partes.maoDeObra > 0 ? ' não paga a sua hora inteira' : ' dá prejuízo') + '.</small></div>' : '<div class="precao"><span>As taxas e a margem passam de 100%. Ajuste em Canais.</span></div>') + avisoHoje(s, it) + (outros ? '<h3>Nos outros canais</h3>' + outros : '');
   }
 
+  // Quando o último preço e o médio dão custos diferentes, mostra os dois lado a lado. O que o app usa está marcado.
+  function quadroMedio(s, it, ci) {
+    var usa = s.config.custoInsumo === 'medio' ? 'medio' : 'ultimo';
+    var r = ['ultimo', 'medio'].map(function (modo) {
+      var x = {}; for (var k in s) x[k] = s[k];
+      x.config = clone(s.config); x.config.custoInsumo = modo; return M.preco(x, it, s.canais[ci]);
+    });
+    if (!r[0].viavel || !r[1].viavel || r[0].foraDaFaixa || r[1].foraDaFaixa || Math.abs(r[0].custoVenda - r[1].custoVenda) < 0.005) return '';
+    return '<h3>Quanto cobrar' + (s.canais.length > 1 ? ' em ' + esc(s.canais[ci].nome) : '') + '</h3>' + r.map(function (x, i) {
+      var modo = i ? 'medio' : 'ultimo';
+      return '<div class="par' + (modo === usa ? ' usa' : '') + '"><span>' + (i ? 'Com o preço médio de compra' : 'Com o último preço de compra') + (modo === usa ? '<small>é o que o app usa</small>' : '') + '</span><b>' + brl(x.preco) + '<small class="cinza">custo ' + brl(x.custoVenda) + '</small></b></div>';
+    }).join('');
+  }
+
   function folhaItem(idx) {
     var s = seg(), t = termos(), it = clone(s.itens[idx]);
     var html = topoFolha(it.nome) + campoTexto('f_nome', 'Nome', it.nome);
@@ -584,7 +615,7 @@
           var r = M.preco(s, it, cn); if (!r.viavel || r.foraDaFaixa) return '';
           return '<div class="conta-canal"><b>' + esc(cn.nome) + '</b><br>Com embalagem e taxa fixa: ' + brl(r.custoVenda) + '. Taxas ' + pfmt(r.taxas) + '%, margem ' + pfmt(r.margem) + '%.</div>';
         }).join('');
-      $('#prev').innerHTML = quadroPrecos(s, it, canalVisto(s)) + '<details' + (aberta ? ' open' : '') + '><summary>Ver a conta</summary><div class="resumo">' + conta + '</div></details>';
+      $('#prev').innerHTML = quadroPrecos(s, it, canalVisto(s)) + quadroMedio(s, it, canalVisto(s)) + '<details' + (aberta ? ' open' : '') + '><summary>Ver a conta</summary><div class="resumo">' + conta + '</div></details>';
     }
     previa();
     folha.oninput = previa; folha.onchange = previa;
@@ -627,26 +658,115 @@
           '<small>' + (p.medida === 'receita' ? 'a receita' : esc(nfmt(p.rende) + ' ' + un(p))) + '</small></div></div>';
       });
     } else {
-      html += '<p class="sub">O preço de alguma coisa mudou? Toque nela e ajuste: os seus preços se refazem sozinhos.</p>';
+      html += '<p class="sub">Comprou de novo? Toque em <b>Comprei</b> e anote quanto pagou: os seus preços se refazem sozinhos.</p>' + escolhaConta(s);
       if (!s.insumos.length) html += '<div class="card vazio">Nada aqui ainda.</div>';
       s.insumos.forEach(function (x, i) {
-        html += '<div class="card toque linha-lista" data-ins="' + i + '"><div class="d"><b>' + esc(x.nome) + '</b><span>' + esc(x.compra || '') + (x.medida && x.medida !== 'uso' ? '' : (x.compra ? ', ' : '') + 'rende ' + nfmt(x.rende)) + '</span></div><div class="v">' + brl(x.preco) + '</div></div>';
+        html += '<div class="card toque linha-lista" data-ins="' + i + '"><div class="d"><b class="inteiro">' + esc(x.nome) + '</b><span>' + esc(x.compra || '') + (x.medida && x.medida !== 'uso' ? '' : (x.compra ? ', ' : '') + 'rende ' + nfmt(x.rende)) + '</span>' + oscilou(x) + '</div><div class="v">' + brl(x.preco) + (M.compras(x).length > 1 ? '<small>médio ' + brl(M.medio(x) * x.rende) + '</small>' : '') +
+          '</div><button class="btn-mini" data-comprei="' + i + '" data-muda aria-label="Comprei ' + esc(x.nome) + '">Comprei</button></div>';
       });
     }
     html += '<button class="btn-cheio mais" id="' + (faz ? 'novo-pre' : 'novo-ins') + '" data-muda>+ Cadastrar</button>';
     $('#tela').innerHTML = html;
     $$('[data-sub]').forEach(function (b) { b.onclick = function () { subaba = b.getAttribute('data-sub'); pintar(); }; });
-    $$('[data-ins]').forEach(function (el) { el.onclick = function () { camadaInsumo(+el.getAttribute('data-ins')); }; });
+    $$('[data-ins]').forEach(function (el) { el.onclick = function (e) { var b = e.target.closest('[data-comprei]'); if (b) camadaCompra(+b.getAttribute('data-comprei')); else camadaInsumo(+el.getAttribute('data-ins')); }; });
+    $$('[data-conta]').forEach(function (b) { b.onclick = function () { trocarConta(b.getAttribute('data-conta')); }; });
     $$('[data-pre]').forEach(function (el) { el.onclick = function () { camadaPreparo(+el.getAttribute('data-pre')); }; });
     if ($('#novo-ins')) $('#novo-ins').onclick = function () { camadaInsumo(-1); };
     if ($('#novo-pre')) $('#novo-pre').onclick = function () { camadaPreparo(-1); };
   }
 
+  // ---------- compras: o último preço e o médio ----------
+  function hoje() { return MGPedidos.dataDe(new Date()); }
+  function quando(d) { return !d ? 'antes' : d.slice(8) + '/' + d.slice(5, 7) + (d.slice(0, 4) === hoje().slice(0, 4) ? '' : '/' + d.slice(2, 4)); }
+  // O preço de exemplo do app não é uma compra da pessoa: não entra no médio.
+  function exemplo(x) { var m = porId(modelo(estado.atual).insumos || [], x.id); return !!m && m.preco === x.preco && m.rende === x.rende; }
+  // Quanto o preço mudou da compra anterior para a última, na mesma quantidade.
+  function oscilou(x) {
+    var l = M.compras(x), a = l[l.length - 2], b = l[l.length - 1]; if (!a) return '';
+    var p = Math.round((M.ultimo(b) / M.ultimo(a) - 1) * 100); if (!isFinite(p) || !p) return '';
+    return '<span class="' + (p > 0 ? 'subiu' : 'caiu') + '">' + (p > 0 ? 'subiu ' : 'caiu ') + Math.abs(p) + '%</span>';
+  }
+  // Só aparece quando faz diferença: antes da segunda compra, o último e o médio são o mesmo número.
+  function escolhaConta(s) {
+    var usa = s.config.custoInsumo === 'medio' ? 'medio' : 'ultimo';
+    if (usa === 'ultimo' && !s.insumos.some(function (x) { return Math.abs(M.medio(x) - M.ultimo(x)) > 1e-9; })) return '';
+    return '<div class="card"><b>Qual preço de compra o app usa?</b><div class="sub-abas">' + [['ultimo', 'Último preço'], ['medio', 'Preço médio']].map(function (o) {
+      return '<button data-conta="' + o[0] + '" data-muda aria-pressed="' + (o[0] === usa) + '" class="' + (o[0] === usa ? 'on' : '') + '">' + o[1] + '</button>';
+    }).join('') + '</div><p class="sub sem-topo" style="margin-bottom:0"><b>Último preço:</b> o da sua última compra. Se ele sobe, o seu preço de venda sobe junto.<br><b>Preço médio:</b> o total que você pagou, dividido pela quantidade que comprou. O seu preço de venda muda menos.</p></div>';
+  }
+  function trocarConta(modo) {
+    var s = seg(); if ((s.config.custoInsumo === 'medio' ? 'medio' : 'ultimo') === modo) return;
+    var custo = function (it) { return M.custos(s, it).base; }, eram = s.itens.map(custo), antes = precosDe(s, s.itens);
+    s.config.custoInsumo = modo; gravar(); pintar();
+    var foi = s.itens.map(function (it, i) { return Math.abs(custo(it) - eram[i]) > 0.004; });
+    function so(l) { return l.filter(function (x, i) { return foi[i]; }); }
+    if (so(s.itens).length) folhaMudou(s, so(s.itens), so(antes), null, 'A conta agora usa ' + (modo === 'medio' ? 'o preço médio' : 'o último preço') + ' do que você compra.');
+  }
+  // O texto de quanto vem ("395 g", "12 unidades"), do jeito que a lista mostra.
+  function quantoVem(q, m) { return nfmt(q) + ' ' + ({ unidade: q === 1 ? 'unidade' : 'unidades', litro: q === 1 ? 'litro' : 'litros' }[m] || m); }
+
+  // Comprei: quanto pagou em cada, quantos, quanto vem e o dia. O resto do cadastro não muda.
+  function camadaCompra(idx) {
+    var s = seg(), t = termos(), x = clone(s.insumos[idx]), m0 = x.medida || 'uso', mostra = paraMostrar(x.rende, m0), h = hoje(), id = 'c' + (++sequencia);
+    var cam = camada(topoFolha('Comprei') + '<p class="olho">' + esc(x.nome) + '</p>' +
+      campoC('preco', 'Quanto você pagou em cada? (R$)', '', (exemplo(x) && !M.compras(x).length ? 'no exemplo, ' : 'a última foi ') + brl(x.preco)) +
+      '<div class="grid2 pe">' + campoC('n', 'Quantos comprou?', '1') + campoC('rende', 'Quanto vem em cada?', nfmt(mostra[0]), m0 === 'uso' ? t.rende : (mostra[1] === 'unidade' ? 'unidades' : mostra[1])) + '</div>' +
+      '<label for="' + id + '">Quando?</label><input type="date" id="' + id + '" data-c="dia" value="' + h + '" max="' + h + '"><div class="resumo" hidden></div>' +
+      '<div class="folha-acoes"><button class="btn-cheio" data-muda data-salva>Salvar</button></div>', 'comprei');
+    function c(n) { return $('[data-c=' + n + ']', cam); }
+    function ler() { return { dia: c('dia').value, preco: num(c('preco').value), rende: paraGuardar(num(c('rende').value), mostra[1])[0], n: num(c('n').value) }; }
+    function novo() { var y = M.comprou(clone(x), ler(), exemplo(x)); if (y.rende !== x.rende && m0 !== 'uso') { var v = paraMostrar(y.rende, m0); y.compra = quantoVem(v[0], v[1]); } return y; }
+    function previa() {
+      var k = ler(), r = $('.resumo', cam), y, l; r.hidden = true; if (!(k.preco > 0 && k.rende > 0 && k.n > 0 && k.dia)) return;
+      y = novo(); l = M.compras(y); r.hidden = k.n === 1 && l.length < 2;      // na primeira compra, o último e o médio são o mesmo número
+      r.innerHTML = (k.n !== 1 ? 'No total: <b>' + brl(k.preco * k.n) + '</b><br>' : '') + (l.length < 2 ? '' : 'Último preço: <b>' + brl(y.preco) + '</b><br>Preço médio: <b>' + brl(M.medio(y) * y.rende) + '</b>, ' + (l[0].dia ? 'em ' + l.length + ' compras' : 'contando o preço de antes'));
+    }
+    cam.oninput = previa; cam.onchange = previa;
+    cam.onclick = function (e) {
+      if (e.target === cam || e.target.closest('[data-fechar]')) return tirarCamada(cam);
+      if (!e.target.closest('[data-salva]')) return;
+      var k = ler();
+      if (erroEm(cam, c('preco').value.trim() === '' ? 'Falta quanto você pagou.' : (c('n').value.trim() === '' ? 'Falta quantos você comprou.' : (c('rende').value.trim() === '' ? 'Falta quanto vem.' :
+        (!k.dia ? 'Falta o dia da compra.' : (k.dia > h ? 'O dia da compra ainda não chegou.' : V.insumo({ preco: k.preco, rende: k.rende, compras: [k] }))))))) return;
+      salvarCadastro(cam, 'insumo', idx, s.insumos, novo(), null, 'comprei');
+    };
+    c('preco').focus();
+  }
+
+  // As compras de um insumo: último, médio, o sobe e desce e a lista, com como tirar a que entrou errada.
+  function quadroCompras(x) {
+    var l = M.compras(x), m = M.medio(x) * x.rende; if (!l.length) return '';
+    return '<div class="card compras">' + (l.length > 1 ? '<div class="grid2"><div><small>Último preço</small><b>' + brl(x.preco) + '</b></div><div><small>Preço médio</small><b>' + brl(m) + '</b></div></div>' : '') + (l.length > 2 ? risco(l, x, m) : '') +
+      '<details' + (l.length < 4 ? ' open' : '') + '><summary>' + (l.length === 1 ? '1 compra anotada' : l.length + ' compras anotadas') + '</summary>' + l.map(function (c, i) {
+        var v = paraMostrar(c.rende, x.medida || 'uso');
+        return '<div class="par"><span>' + quando(c.dia) + '<small class="cinza">' + (c.n !== 1 ? nfmt(c.n) + ' x ' : '') + (c.rende !== x.rende ? 'com ' + esc(x.medida && x.medida !== 'uso' ? quantoVem(v[0], v[1]) : nfmt(c.rende) + ' ' + termos().rende) : 'cada') + '</small></span><b>' + brl(c.preco) +
+          (l.length > 1 ? ' <button class="btn-mini x" data-muda data-tiracompra="' + i + '" aria-label="Tirar a compra de ' + quando(c.dia) + '">x</button>' : '') + '</b></div>';
+      }).reverse().join('') + '</details></div>';
+  }
+  // O sobe e desce: um ponto por compra, no mesmo tamanho de embalagem. A linha tracejada é o médio.
+  function risco(l, x, m) {
+    var v = l.map(function (c) { return M.ultimo(c) * x.rende; }), a = Math.min.apply(null, v.concat([m])), b = Math.max.apply(null, v.concat([m])), L = 300, A = 74;
+    function py(p) { return Math.round((b > a ? A - 12 - (p - a) / (b - a) * (A - 24) : A / 2) * 10) / 10; }
+    function px(i) { return Math.round((8 + i * (L - 16) / (l.length - 1)) * 10) / 10; }
+    return '<svg class="risco" viewBox="0 0 ' + L + ' ' + A + '" role="img" aria-label="O preço em cada compra, de ' + brl(a) + ' a ' + brl(b) + '"><line class="med" x1="0" x2="' + L + '" y1="' + py(m) + '" y2="' + py(m) + '"></line><polyline points="' +
+      v.map(function (p, i) { return px(i) + ',' + py(p); }).join(' ') + '"></polyline>' + v.map(function (p, i) { return '<circle cx="' + px(i) + '" cy="' + py(p) + '" r="4.5"><title>' + quando(l[i].dia) + ': ' + brl(p) + '</title></circle>'; }).join('') +
+      '</svg><p class="sub leg">Da compra mais antiga para a mais nova. A linha tracejada é o preço médio.</p>';
+  }
+  // Mudou o preço no cadastro e já havia compra de outro dia: só a pessoa sabe se comprou de novo ou se estava errado.
+  function perguntarCompra(x, volta) {
+    var de = M.compras(x).slice(-1)[0].preco, igual = de === x.preco;      // igual: o preço é o mesmo, mudou só quanto vem
+    var cam = camada(topoFolha(igual ? 'Mudou quanto vem' : 'O preço mudou') + '<p>' + (igual ? 'O preço de <b>' + esc(x.nome) + '</b> é o mesmo, mas agora vem outra quantidade.' : 'De <b>' + brl(de) + '</b> para <b>' + brl(x.preco) + '</b> em ' + esc(x.nome) + '.') + '</p><div class="folha-acoes sobre"><button class="btn-cheio" data-foi="1">' + (igual ? 'Comprei assim hoje' : 'Comprei por esse preço hoje') + '</button><button data-foi="">Só corrigir o que estava errado</button></div>', 'preco_mudou');
+    cam.onclick = function (e) {
+      var b = e.target.closest('[data-foi]'); if (!b && e.target !== cam && !e.target.closest('[data-fechar]')) return;
+      tirarCamada(cam); if (b) volta(!!b.getAttribute('data-foi'));
+    };
+  }
+
   // Grava, fecha e mostra o que mudou. Com "volta", a tela de baixo continua de onde parou.
-  function salvarCadastro(cam, tipo, idx, lista, x, volta) {
+  function salvarCadastro(cam, tipo, idx, lista, x, volta, fez) {
     var s = seg(), afetados = idx >= 0 ? itensCom(s, tipo, x.id) : [], antes = precosDe(s, afetados);
     if (idx >= 0) lista[idx] = x; else lista.push(x);
-    gravar(); U.fez((tipo === 'insumo' ? 'compra' : 'receita') + (idx >= 0 ? '' : '_nova'), cam); tirarCamada(cam); pintar();
+    gravar(); U.fez(fez || (tipo === 'insumo' ? 'compra' : 'receita') + (idx >= 0 ? '' : '_nova'), cam); tirarCamada(cam); pintar();
     if (volta) { if (afetados.length) recado('Salvo. Vale para ' + quantos(afetados.length, termos().item) + '.'); volta(x); }
     else if (afetados.length) folhaMudou(s, afetados, antes, x);
   }
@@ -667,7 +787,7 @@
     var usos = [np ? quantos(np, 'receita') : '', ni ? quantos(ni, t.item) : ''].filter(Boolean).join(' e ');
     var cam = camada(topoFolha(idx >= 0 ? x.nome : 'O que você compra') + campoC('nome', 'Nome', x.nome, '', true) + campoC('preco', 'Quanto você paga? (R$)', idx < 0 ? '' : dfmt(x.preco)) +
       '<div class="grid2">' + campoC('rende', 'Quanto vem?', idx < 0 ? '' : nfmt(mostra[0]), x.compra) +
-      campoMedida(mostra[1], [['unidade', 'unidades'], ['g', 'g'], ['kg', 'kg'], ['ml', 'ml'], ['litro', 'litros'], ['uso', t.rende]]) + '</div><div class="resumo"></div>' +
+      campoMedida(mostra[1], [['unidade', 'unidades'], ['g', 'g'], ['kg', 'kg'], ['ml', 'ml'], ['litro', 'litros'], ['uso', t.rende]]) + '</div><div class="resumo"></div><div class="anotadas"></div>' +
       (usos ? '<p class="sub" style="margin-top:10px">Entra em ' + esc(usos) + '.</p>' : '') +
       '<div class="folha-acoes">' + (idx >= 0 ? '<button class="btn-perigo" data-muda data-apaga>Excluir</button>' : '') + '<button class="btn-cheio" data-muda data-salva>Salvar</button></div>', idx >= 0 ? 'compra' : 'compra_nova');
     function c(n) { return $('[data-c=' + n + ']', cam); }
@@ -675,15 +795,34 @@
       var g = paraGuardar(num(c('rende').value), c('medida').value);
       x.nome = c('nome').value.trim(); x.preco = num(c('preco').value); x.rende = g[0];
       if (idx < 0 || eraMedida !== g[1]) x.medida = g[1];
-      if (idx < 0 || g[0] !== eraRende || g[1] !== eraMedida) x.compra = g[1] === 'uso' ? (idx < 0 ? '' : x.compra) : nfmt(num(c('rende').value)) + ' ' + ({ unidade: x.rende === 1 ? 'unidade' : 'unidades', litro: num(c('rende').value) === 1 ? 'litro' : 'litros' }[c('medida').value] || c('medida').value);
+      if (idx < 0 || g[0] !== eraRende || g[1] !== eraMedida) x.compra = g[1] === 'uso' ? (idx < 0 ? '' : x.compra) : quantoVem(num(c('rende').value), c('medida').value);
     }
+    // O preço do cadastro é o da última compra. Se ele mudou aqui, a compra de hoje entra na lista (ou corrige a que já é de hoje).
+    function anotar(comprou) {
+      var l = M.compras(x), u = l[l.length - 1], de = u || (idx >= 0 ? s.insumos[idx] : { preco: 0, rende: 1 }), p = x.preco, r = x.rende;
+      if (trocouMedida() && !u && p === s.insumos[idx].preco) return;      // só acertou a medida
+      if (trocouMedida()) { x.compras = []; de = { preco: 0, rende: 1 }; }
+      else if (idx >= 0 && p === de.preco && r === de.rende) return;
+      if (u && !comprou && !trocouMedida()) { u.preco = p; u.rende = r; return; }
+      var ex = !u && idx >= 0 && exemplo(s.insumos[idx]);
+      x.preco = de.preco; x.rende = de.rende; M.mudouPreco(x, p, r, hoje(), ex);
+    }
+    function trocouMedida() { return idx >= 0 && eraMedida !== (x.medida || 'uso'); }
+    function pintarCompras() { $('.anotadas', cam).innerHTML = idx >= 0 ? quadroCompras(x) : ''; }
     function previa() {
-      ler(); var cu = M.custoUso(x), r = $('.resumo', cam); r.hidden = !x.preco || !x.rende;
+      ler(); var cu = M.ultimo(x), r = $('.resumo', cam); r.hidden = !x.preco || !x.rende;
       r.innerHTML = (fina(x.medida) ? 'Cada 100 ' + x.medida + ' custa' : (x.medida === 'unidade' ? 'Cada unidade custa' : 'Cada ' + esc(t.rende.replace(/ções$/, 'ção').replace(/s$/, '')) + ' custa')) + ' <b>' + brlFino(fina(x.medida) ? cu * 100 : cu) + '</b>.';
     }
-    previa(); cam.oninput = previa; cam.onchange = previa;
+    previa(); pintarCompras(); cam.oninput = previa; cam.onchange = previa;
     cam.onclick = function (e) {
       if (e.target === cam || e.target.closest('[data-fechar]')) return tirarCamada(cam);
+      var tc = e.target.closest('[data-tiracompra]');
+      if (tc) {
+        if (!tc.classList.contains('armado')) { tc.classList.add('armado'); tc.textContent = 'Tirar?'; return; }
+        x.compras.splice(+tc.getAttribute('data-tiracompra'), 1); M.acerta(x);
+        var q = paraMostrar(x.rende, x.medida || 'uso'); c('preco').value = dfmt(x.preco); c('rende').value = nfmt(q[0]); if (c('medida').value !== q[1]) c('medida').value = q[1];
+        previa(); pintarCompras(); $('.anotadas details', cam).open = true; return;
+      }
       if (e.target.closest('[data-apaga]')) {
         return apagarCadastro(e.target, cam, usos, function () {
           function fica(l) { return l.insumo !== x.id; }
@@ -693,12 +832,13 @@
       }
       if (e.target.closest('[data-salva]')) {
         ler();
-        var trocou = idx >= 0 && usos && eraMedida !== (x.medida || 'uso');
+        var feitas = M.compras(x), u = feitas[feitas.length - 1], trocou = trocouMedida() && (usos || feitas.length > 1);
         if (erroEm(cam, !x.nome ? 'Falta o nome.' : (c('preco').value.trim() === '' ? 'Falta quanto você paga.' : (c('rende').value.trim() === '' ? 'Falta quanto vem.' :
           V.insumo(x) || repetido(s.insumos, idx, x.nome, 'um ' + t.insumo) || cabe(idx, s.insumos, 500))))) return;
         // Trocou de unidade para grama: a quantidade já usada nas receitas está na medida velha.
-        if (trocou && !cam.avisou) { cam.avisou = true; return erroEm(cam, 'Você trocou a medida. Depois confira a quantidade em ' + usos + '. Toque em Salvar de novo para confirmar.'); }
-        salvarCadastro(cam, 'insumo', idx, s.insumos, x, o.volta);
+        if (trocou && !cam.avisou) { cam.avisou = true; return erroEm(cam, 'Você trocou a medida.' + (usos ? ' Depois confira a quantidade em ' + usos + '.' : '') + (feitas.length > 1 ? ' As compras anotadas recomeçam do zero.' : '') + ' Toque em Salvar de novo para confirmar.'); }
+        if (u && u.dia !== hoje() && !trocouMedida() && (u.preco !== x.preco || u.rende !== x.rende)) return perguntarCompra(x, function (comprou) { anotar(comprou); salvarCadastro(cam, 'insumo', idx, s.insumos, x, o.volta); });
+        anotar(true); salvarCadastro(cam, 'insumo', idx, s.insumos, x, o.volta);
       }
     };
     if (idx < 0) (x.nome ? c('preco') : c('nome')).focus();
@@ -754,10 +894,10 @@
   }
 
   // Depois de salvar um insumo: o que mudou, com o preço velho riscado e o novo.
-  function folhaMudou(s, afetados, antes, x) {
+  function folhaMudou(s, afetados, antes, x, frase) {
     var t = termos(), mudou = false;
     var html = '<div class="folha-topo"><h2>O que mudou</h2><button class="btn-mini" data-fechar>Fechar</button></div>' +
-      '<p class="sub">' + esc(x.nome) + ' entra em ' + afetados.length + ' ' + esc(afetados.length > 1 ? plural(t.item) : t.item) + '.</p>';
+      '<p class="sub">' + esc(frase || x.nome + ' entra em ' + afetados.length + ' ' + (afetados.length > 1 ? plural(t.item) : t.item) + '.') + '</p>';
     afetados.forEach(function (it, i) {
       var linhas = '';
       s.canais.forEach(function (cn, ci) {
@@ -869,8 +1009,11 @@
     html += '</div><div class="card"><h2 style="margin-top:0">Negócio</h2><p class="sub">Você está em ' + esc(s.nome) + '. Os dados de cada negócio ficam guardados.</p>' +
       '<button class="btn-linha" id="trocar">Trocar de negócio</button>' +
       '<button class="btn-linha btn-perigo" id="recomecar" style="margin-top:8px">Voltar aos números de exemplo</button></div>' +
+      '<div class="card"><h2 style="margin-top:0">Sua loja</h2><label for="aj_loja">Nome da loja</label><input type="text" id="aj_loja" data-aj="loja" data-tipo="txt" maxlength="40" autocomplete="organization" value="' + esc(s.loja || '') + '">' +
+      '<p class="sub" style="margin:6px 0 0">Aparece no alto do app' + (termos().pedidos ? ' e no pedido que você manda no WhatsApp' : '') + '.</p></div>' +
       '<div class="card"><h2 style="margin-top:0">Sua conta</h2><p class="sub">' + esc(conta.email) + '<br>' + esc(fraseConta()) + '</p>' +
-      '<button class="btn-linha" data-sair>Sair deste aparelho</button>' +
+      '<button class="btn-linha" data-senha>' + (conta.senha ? 'Trocar a senha' : 'Criar uma senha') + '</button>' +
+      '<button class="btn-linha" data-sair style="margin-top:8px">Sair deste aparelho</button>' +
       '<button class="btn-linha btn-perigo" data-apagar-conta style="margin-top:8px">Apagar a minha conta</button>' +
       (MG_CONFIG.uso ? '<label class="check"><input type="checkbox" id="aj_uso"' + (U.ligado() ? ' checked' : '') + '>Sistema de melhoria contínua</label><p class="sub">Esta opção ativada nos permite aperfeiçoar o sistema com base no uso real.</p>' : '') +
       '<p class="sub centro"><a href="privacidade.html" target="_blank" rel="noopener">Privacidade: o que a gente guarda</a></p></div>';
@@ -893,7 +1036,7 @@
     if (el.id === 'aj_modo') { s.config.horaModo = el.value; gravar(); pintar(); return; }
     var path = el.getAttribute('data-aj'); if (!path) return;
     var tipo = el.getAttribute('data-tipo');
-    var teste = clone(s), v = tipo === 'txt' ? el.value : (tipo === 'pct' ? num(el.value) / 100 : num(el.value));
+    var teste = clone(s), v = tipo === 'txt' ? (path === 'loja' ? nomeLoja(el.value) : el.value) : (tipo === 'pct' ? num(el.value) / 100 : num(el.value));
     poe(teste, path, v);
     var erro = V.ajustes(teste);
     if (erro) { recado(erro); pintar(); return; }
@@ -1121,7 +1264,8 @@
 
   // ---------- entrar e sair ----------
   function abrirConta(sessao) {
-    conta = { id: sessao.id, email: sessao.email };
+    conta = { id: sessao.id, email: sessao.email, senha: sessao.senha };
+    try { localStorage.setItem(PORTA, '1'); localStorage.removeItem(FALTA); } catch (e) {}
     estado = lerLocal() || novoEstado(); lembrar(); G.abrir(conta.id); U.abrir(conta.id, N);
     if (G.lista('pedidos', estado.atual).length) aba = 'pedidos';
     if (estado.carregado) pintar(); else telaCarregando();
@@ -1136,7 +1280,7 @@
   function moldura() {
     document.documentElement.style.removeProperty('--escuro'); document.documentElement.style.removeProperty('--destaque');
     $('meta[name=theme-color]').setAttribute('content', '#132A44');
-    $('#topo-seg').textContent = ''; $('#abas').innerHTML = ''; $('#faixa').hidden = true; sinal('');
+    digitouLoja = ''; pintarMarca(''); $('#topo-seg').textContent = ''; $('#abas').innerHTML = ''; $('#faixa').hidden = true; sinal('');
   }
 
   document.addEventListener('click', function (e) {
@@ -1162,7 +1306,7 @@
       b.disabled = true; b.textContent = 'Apagando...'; clearTimeout(relogioEnvio);
       N.apagarConta(email).then(function (foi) {
         if (!foi) throw {};
-        localStorage.removeItem(chave()); localStorage.removeItem(LEMBRA); G.esquecer(); fecharConta(); telaEmail('', 'A sua conta e tudo o que você digitou foram apagados.');
+        localStorage.removeItem(chave()); localStorage.removeItem(LEMBRA); G.esquecer(); localStorage.removeItem(PORTA); fecharConta(); telaEmail('', 'A sua conta e tudo o que você digitou foram apagados.');
       }).catch(function (x) {
         if (x && x.caiu) return;
         b.disabled = false; b.textContent = 'Apagar tudo';
@@ -1178,7 +1322,7 @@
   }
   N.quandoCair(function () {
     var email = conta ? conta.email : '';
-    fecharConta(); telaEmail(email, 'Por segurança, entre de novo para ver os seus números.');
+    fecharConta(); telaEmail(email, 'Por segurança, entre de novo para ver os seus números.', 'volta');
   });
 
   // O e-mail que está esperando o código fica anotado: no celular, ir ao aplicativo de e-mail pode recarregar esta página.
@@ -1189,36 +1333,106 @@
 
   // Um aceite só, na entrada: tudo sobre os dados está em privacidade.html, e as outras telas não repetem. Fica marcado neste aparelho até sair da conta.
   // Sem o aceite não sai código, então toda conta criada a partir daqui aceitou. Mudou a página em algo importante? Troque a data, e o app pergunta de novo na próxima entrada.
-  var ACEITE = '2026-12-30', LEMBRA = 'mg_aceito';
+  var ACEITE = '2026-12-30b', LEMBRA = 'mg_aceito';
   function aceitou() { try { return localStorage.getItem(LEMBRA) === ACEITE; } catch (e) { return false; } }
 
-  function telaEmail(email, frase) {
+  // Duas portas, sempre à vista: quem chega pede o código e cria a senha; quem já tem conta entra com a senha.
+  // O Safari do iPhone apaga o que o app guarda depois de 7 dias sem abrir. Por isso o aparelho só sugere a porta, e a pessoa troca com um toque.
+  var PORTA = 'mg_porta', FALTA = 'mg_falta_senha';
+  function telaEmail(email, frase, porta) {
+    var volta = porta ? porta === 'volta' : !!localStorage.getItem(PORTA);
     moldura();
-    $('#tela').innerHTML = '<h1>Entre com o seu e-mail</h1>' +
-      '<p class="sub">A gente manda um código para ele. Não precisa criar senha.</p>' +
+    $('#tela').innerHTML = '<h1>' + (volta ? 'Entre na sua conta' : 'Crie a sua conta') + '</h1>' +
+      '<div class="sub-abas"><button type="button" data-porta="nova" aria-pressed="' + !volta + '" class="' + (volta ? '' : 'on') + '">Primeira vez</button><button type="button" data-porta="volta" aria-pressed="' + volta + '" class="' + (volta ? 'on' : '') + '">Já tenho conta</button></div>' +
       '<form id="f-email" class="card" novalidate><label for="l_email" style="margin-top:0">Seu e-mail</label>' +
-      '<input type="email" id="l_email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="254" value="' + esc(email || '') + '">' +
-      '<label class="check"><input type="checkbox" id="l_aceito"' + (aceitou() ? ' checked' : '') + '><span>Li e aceito <a href="privacidade.html" target="_blank" rel="noopener">como o app usa os dados</a></span></label>' +
+      '<input type="email" id="l_email" name="email" autocomplete="' + (volta ? 'username' : 'email') + '" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="254" value="' + esc(email || '') + '">' +
+      (volta ? campoSenha('Sua senha', 'current-password')
+        : '<p class="sub" style="margin:6px 0 0">A gente manda um código para ele. Depois, você cria a sua senha.</p><label class="check"><input type="checkbox" id="l_aceito"' + (aceitou() ? ' checked' : '') + '><span>Li e aceito <a href="privacidade.html" target="_blank" rel="noopener">como o app usa os dados</a></span></label>') +
       '<div id="l_robo" class="robo"></div><p class="erro" id="l_erro" role="alert"' + (frase ? '' : ' hidden') + '>' + esc(frase || '') + '</p>' +
-      '<button class="btn-cheio btn-linha" id="l_vai" style="margin-top:14px">Receber o código</button></form>' +
-      '<p class="sub centro">No primeiro acesso você ganha 7 dias grátis, sem cartão. Depois, ' + esc(MG_CONFIG.preco) + ' por mês, só se você quiser.</p><p class="sub centro">O e-mail serve para você entrar e achar os seus números em qualquer aparelho.</p>';
+      '<button class="btn-cheio btn-linha" id="l_vai" style="margin-top:14px">' + (volta ? 'Entrar' : 'Receber o código') + '</button>' +
+      (volta ? '<p class="centro"><button type="button" class="link" id="l_esqueci">Esqueci ou não tenho senha</button></p>' : '') + '</form>' +
+      (volta ? '' : '<p class="sub centro">No primeiro acesso você ganha 7 dias grátis, sem cartão. Depois, ' + esc(MG_CONFIG.preco) + ' por mês, só se você quiser.</p>');
     MGRobo.mostrar($('#l_robo'));
+    $$('[data-porta]').forEach(function (b) { b.onclick = function () { telaEmail($('#l_email').value.trim(), '', b.getAttribute('data-porta')); }; });
+    function lerEmail() {
+      var v = $('#l_email').value.trim().toLowerCase();
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return v;
+      erroLogin(v ? 'Confira o e-mail: parece que falta alguma coisa nele.' : 'Digite o seu e-mail.'); $('#l_email').focus(); return '';
+    }
+    function mandarCodigo(v, esqueci, botao) {
+      ocupado('Mandando...');
+      MGRobo.pegar().then(function (prova) { return N.pedirCodigo(v, prova, esqueci); }).then(function () {
+        localStorage.setItem(ESPERA, JSON.stringify({ email: v, quando: Date.now(), esqueci: esqueci })); telaCodigo(v);
+      }).catch(function (x) { livre(botao); erroLogin(fraseErro(x)); });
+    }
     $('#f-email').onsubmit = function (e) {
       e.preventDefault();
-      var v = $('#l_email').value.trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { erroLogin('Confira o e-mail: parece que falta alguma coisa nele.'); $('#l_email').focus(); return; }
+      var v = lerEmail(); if (!v) return;
+      if (volta) {
+        var senha = $('#l_senha').value;
+        if (!senha) { erroLogin('Digite a sua senha.'); $('#l_senha').focus(); return; }
+        ocupado('Entrando...');
+        MGRobo.pegar().then(function (prova) { return N.entrarComSenha(v, senha, prova); }).then(abrirConta)
+          .catch(function (x) { livre('Entrar'); erroLogin(fraseErro(x)); });
+        return;
+      }
       if (!$('#l_aceito').checked) { erroLogin('Para continuar, marque que você leu e aceita.'); $('#l_aceito').focus(); return; }
       try { localStorage.setItem(LEMBRA, ACEITE); } catch (x) {}
-      ocupado('Mandando...');
-      MGRobo.pegar().then(function (prova) { return N.pedirCodigo(v, prova); }).then(function () {
-        localStorage.setItem(ESPERA, JSON.stringify({ email: v, quando: Date.now() })); telaCodigo(v);
-      }).catch(function (x) { livre('Receber o código'); erroLogin(fraseErro(x)); });
+      mandarCodigo(v, false, 'Receber o código');
+    };
+    if (volta) { ligarSenha($('#f-email')); $('#l_esqueci').onclick = function () { var v = lerEmail(); if (v) mandarCodigo(v, true, 'Entrar'); }; }
+  }
+
+  // ---------- senha ----------
+  function campoSenha(rot, qual, dica) {
+    return '<label for="l_senha">' + rot + (dica ? ' <small>' + dica + '</small>' : '') + '</label><div class="com-olho"><input type="password" id="l_senha" name="senha" autocomplete="' + qual + '" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="72"><button type="button" class="btn-mini" data-olho>Mostrar</button></div>';
+  }
+  function ligarSenha(onde) {
+    var b = $('[data-olho]', onde), c = $('#l_senha', onde);
+    b.onclick = function () { var ver = c.type === 'password'; c.type = ver ? 'text' : 'password'; b.textContent = ver ? 'Esconder' : 'Mostrar'; c.focus(); };
+  }
+  function senhaRuim(v, email) {
+    if (v.length < 8) return 'A senha precisa de 8 letras ou números, no mínimo.';
+    if (new TextEncoder().encode(v).length > 72) return 'A senha ficou comprida demais.';
+    var x = v.toLowerCase();
+    return /^(.)\1+$/.test(x) || '01234567890'.indexOf(x) >= 0 || '9876543210'.indexOf(x) >= 0 || x === email.toLowerCase() || x === email.toLowerCase().split('@')[0] ? 'Essa senha é fácil de descobrir. Escolha outra.' : '';
+  }
+  // Depois do código: a pessoa cria a senha e nas próximas vezes não precisa mais do e-mail. Se a página recarregar aqui, volta para esta tela.
+  function telaSenha(sessao, esqueci) {
+    moldura();
+    $('#tela').innerHTML = '<h1>' + (esqueci ? 'Crie uma senha nova' : 'Crie a sua senha') + '</h1><p class="sub">Da próxima vez, você entra com o e-mail e esta senha.</p>' +
+      '<form id="f-senha" class="card" novalidate><input type="email" class="so-gerenciador" autocomplete="username" value="' + esc(sessao.email) + '" tabindex="-1" aria-hidden="true" readonly>' + campoSenha('Senha', 'new-password', '8 letras ou números, no mínimo') +
+      '<p class="erro" id="l_erro" role="alert" hidden></p><button class="btn-cheio btn-linha" id="l_vai" style="margin-top:14px">Salvar e entrar</button><p class="centro" id="l_pula" hidden><button type="button" class="link">Entrar e criar a senha depois</button></p></form>';
+    function segue(s) { localStorage.removeItem(FALTA); abrirConta(s); }
+    ligarSenha($('#f-senha')); $('#l_senha').focus();
+    $('#l_pula button').onclick = function () { segue(N.sessao() || sessao); };
+    $('#f-senha').onsubmit = function (e) {
+      e.preventDefault();
+      var v = $('#l_senha').value, ruim = senhaRuim(v, sessao.email); if (ruim) { erroLogin(ruim); $('#l_senha').focus(); return; }
+      ocupado('Salvando...');
+      N.criarSenha(v).then(segue).catch(function (x) { if (x && x.caiu) return; livre('Salvar e entrar'); erroLogin(fraseErro(x)); $('#l_pula').hidden = false; });
     };
   }
+  // Em Ajustes: criar ou trocar a senha sem sair do app.
+  document.addEventListener('click', function (e) {
+    if (!conta || !e.target.closest('[data-senha]')) return;
+    var tinha = conta.senha;
+    var cam = camada(topoFolha(tinha ? 'Trocar a senha' : 'Criar uma senha') + '<form novalidate><input type="email" class="so-gerenciador" autocomplete="username" value="' + esc(conta.email) + '" tabindex="-1" aria-hidden="true" readonly>' + campoSenha(tinha ? 'Senha nova' : 'Senha', 'new-password', '8 letras ou números, no mínimo') +
+      '<p class="sub" style="margin:8px 0 0">Se o app estiver aberto em outro aparelho, você entra de novo lá.</p><div class="folha-acoes"><button class="btn-cheio">Salvar</button></div></form>', 'senha');
+    ligarSenha(cam); $('#l_senha', cam).focus();
+    cam.onclick = function (ev) { if (ev.target === cam || ev.target.closest('[data-fechar]')) tirarCamada(cam); };
+    $('form', cam).onsubmit = function (ev) {
+      ev.preventDefault();
+      var v = $('#l_senha', cam).value, b = $('.btn-cheio', cam); if (erroEm(cam, senhaRuim(v, conta.email))) return;
+      b.disabled = true; b.textContent = 'Salvando...';
+      N.criarSenha(v).then(function () { conta.senha = true; tirarCamada(cam); pintar(); recado('Senha salva. Da próxima vez, entre com ela.'); })
+        .catch(function (x) { if (x && x.caiu) return; b.disabled = false; b.textContent = 'Salvar'; erroEm(cam, fraseErro(x)); });
+    };
+  });
 
   function telaCodigo(email) {
     moldura();
-    var D = MG_CONFIG.digitos;
+    var D = MG_CONFIG.digitos, esqueci = !!(pendente() || {}).esqueci;
     $('#tela').innerHTML = '<h1>Digite o código</h1>' +
       '<p class="sub">Mandamos um código de ' + D + ' números para <b>' + esc(email) + '</b>. Vale por 1 hora. Se não chegar em 1 minuto, olhe o spam.</p>' +
       '<form id="f-codigo" class="card" novalidate><label for="l_codigo" style="margin-top:0">Código</label>' +
@@ -1232,12 +1446,16 @@
       if (indo) return;
       if (c.length !== D) { erroLogin('O código tem ' + D + ' números.'); return; }
       indo = true; ocupado('Entrando...');
-      N.entrar(email, c).then(function (s) { localStorage.removeItem(ESPERA); abrirConta(s); })
+      N.entrar(email, c).then(function (s) {
+        localStorage.removeItem(ESPERA);
+        if (s.senha && !esqueci) return abrirConta(s);
+        localStorage.setItem(FALTA, '1'); telaSenha(s, esqueci);
+      })
         .catch(function (x) { indo = false; livre('Entrar'); erroLogin(fraseErro(x)); campo.select(); });
     }
     $('#f-codigo').onsubmit = function (e) { e.preventDefault(); entrar(); };
     campo.oninput = function () { $('#l_erro').hidden = true; if (campo.value.replace(/\D/g, '').length === D) entrar(); };
-    $('#l_troca').onclick = function () { localStorage.removeItem(ESPERA); telaEmail(email); };
+    $('#l_troca').onclick = function () { localStorage.removeItem(ESPERA); telaEmail(email, '', esqueci ? 'volta' : 'nova'); };
     var outro = $('#l_outro');
     function contar() {
       if (!document.body.contains(outro)) return;
@@ -1247,8 +1465,8 @@
     }
     outro.onclick = function () {
       outro.disabled = true; outro.textContent = 'Mandando...';
-      MGRobo.pegar().then(function (prova) { return N.pedirCodigo(email, prova); }).then(function () {
-        localStorage.setItem(ESPERA, JSON.stringify({ email: email, quando: Date.now() })); contar(); recado('Mandamos outro código. Vale só o último.');
+      MGRobo.pegar().then(function (prova) { return N.pedirCodigo(email, prova, esqueci); }).then(function () {
+        localStorage.setItem(ESPERA, JSON.stringify({ email: email, quando: Date.now(), esqueci: esqueci })); contar(); recado('Mandamos outro código. Vale só o último.');
       }).catch(function (x) { contar(); erroLogin(fraseErro(x)); });
     };
     MGRobo.mostrar($('#l_robo')); contar(); campo.focus();
@@ -1282,16 +1500,16 @@
   var T = MGTelasPedidos({
     $: $, $$: $$, esc: esc, num: num, brl: brl, nfmt: nfmt, dfmt: dfmt, camada: camada, tirarCamada: tirarCamada, topo: topoFolha, erroEm: erroEm, recado: recado, semAcento: semAcento, maiuscula: maiuscula,
     seg: seg, segmento: function () { return estado.atual; }, canalVisto: function () { return canalVisto(seg()); }, paraMostrar: paraMostrar, novoId: novoId, gravar: gravar,
-    travado: travado, pintar: pintar, temFolha: temFolha
+    travado: travado, pintar: pintar, temFolha: temFolha, loja: function () { return seg().loja || ''; }
   }, G);
   // Assistente: conversa.js confere o que a IA apontou, telas_conversa.js mostra. Desligado em config.js, o botão não aparece.
   var F = MGTelasConversa({
     $: $, $$: $$, esc: esc, brl: brl, camada: camada, tirarCamada: tirarCamada, recado: recado, avisoHoje: avisoHoje, segmento: function () { return estado.atual; },
-    dados: function () { var t = termos(); return { seg: seg(), campos: t.campos, canal: canalVisto(seg()), uso: t.rende, pedidos: !!t.pedidos, semInsumos: !!t.semInsumos }; },
+    dados: function () { var t = termos(); return { seg: seg(), campos: t.campos, canal: canalVisto(seg()), uso: t.rende, pedidos: !!t.pedidos, semInsumos: !!t.semInsumos, hoje: hoje(), exemplo: exemplo }; },
     trocar: function (s) { estado.dados[estado.atual] = s; gravar(); pintar(); },
     cadastrar: function (nome, volta) { camadaInsumo(-1, { nome: nome, volta: volta }); }
   }, T, G);
 
   var inicio = N.sessao(), aguarda = pendente();
-  if (inicio) abrirConta(inicio); else if (aguarda) telaCodigo(aguarda.email); else telaEmail();
+  if (inicio && localStorage.getItem(FALTA)) telaSenha(inicio); else if (inicio) abrirConta(inicio); else if (aguarda) telaCodigo(aguarda.email); else telaEmail();
 })();

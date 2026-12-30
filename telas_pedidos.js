@@ -345,6 +345,7 @@ var MGTelasPedidos = function (A, G) {
   function telefone(t) { t = String(t || ''); return t.length === 11 ? '(' + t.slice(0, 2) + ') ' + t.slice(2, 7) + '-' + t.slice(7) : (t.length === 10 ? '(' + t.slice(0, 2) + ') ' + t.slice(2, 6) + '-' + t.slice(6) : t); }
   function mensagem(p) {
     var c = P.conta(p), l = [p.situacao === 'pronto' ? 'Oi, ' + p.cliente_nome + '! O seu pedido está pronto:' : (p.situacao === 'orcamento' ? 'Oi, ' + p.cliente_nome + '! O seu orçamento:' : 'Oi, ' + p.cliente_nome + '! O seu pedido:')];
+    if (A.loja()) l.unshift('*' + A.loja() + '*');
     p.itens.forEach(function (x) { l.push(qtd(x.un) + ' ' + x.nome + ': ' + brl(x.preco * x.vendas)); });
     if (c.desconto > 0) l.push('Desconto: ' + brl(c.desconto));
     if (c.frete > 0) l.push('Taxa de entrega: ' + brl(c.frete));

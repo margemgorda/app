@@ -9,7 +9,7 @@ var MGUso = (function () {
 
   // A frase que a pessoa leu vira um código daqui. O código nunca sai da frase, porque ela pode ter o nome de um produto.
   var AVISOS = [
-    [/^Falta o nome/, 'falta_nome'], [/^Falta quanto você paga/, 'falta_preco_de_compra'], [/^Falta quanto vem/, 'falta_quanto_vem'],
+    [/^Falta o nome/, 'falta_nome'], [/^Falta quanto você pag/, 'falta_preco_de_compra'], [/^Falta quantos você comprou/, 'falta_quantos_comprou'], [/^O dia da compra ainda/, 'dia_no_futuro'], [/^A senha |^Essa senha /, 'senha_fraca'], [/^Falta quanto vem/, 'falta_quanto_vem'],
     [/^Falta dizer o que vai nele/, 'receita_vazia'], [/^Falta quanto dá no total/, 'falta_total_da_receita'], [/^Diga quantos a receita rende/, 'falta_rendimento'],
     [/^Diga quanto vai de/, 'falta_quantidade'], [/^Você trocou a medida/, 'trocou_a_medida'], [/^Já existe/, 'nome_repetido'], [/^Chegou ao limite|^Cabem até/, 'limite'],
     [/^Falta o dia/, 'falta_dia'], [/quantidade zero|^Diga a quantidade|^A quantidade precisa/, 'quantidade_zero'], [/^O desconto é maior/, 'desconto_maior'],
@@ -21,7 +21,7 @@ var MGUso = (function () {
   function codigo(frase) { for (var i = 0; i < AVISOS.length; i++) if (AVISOS[i][0].test(frase)) return AVISOS[i][1]; return ''; }
 
   // O nome do botão é o nome do atributo dele no programa. O valor só entra nos que têm lista fixa (aba, filtro, situação).
-  var COM_VALOR = { aba: 1, vista: 1, filtro: 1, neg: 1, situ: 1, modo: 1, sub: 1 }, FORA = { fechar: 1, segue: 1, mais: 1, menos: 1, muda: 1, c: 1, i: 1, q: 1 };
+  var COM_VALOR = { aba: 1, vista: 1, filtro: 1, neg: 1, situ: 1, modo: 1, sub: 1, conta: 1 }, FORA = { fechar: 1, segue: 1, mais: 1, menos: 1, muda: 1, c: 1, i: 1, q: 1 };
   function botao(atributos, id, zap) {
     for (var i = 0; i < atributos.length; i++) {
       var a = atributos[i]; if (a.name.indexOf('data-') !== 0) continue;

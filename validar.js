@@ -12,7 +12,18 @@ var MGValida = (function () {
   function pct(v, nome) { return ok(v, 0, 0.99) ? '' : nome + ' vai de 0 a 99%.'; }
   function primeira(lista) { for (var i = 0; i < lista.length; i++) if (lista[i]) return lista[i]; return ''; }
 
-  function insumo(x) { return primeira([valor(x.preco, 'O preço pago'), positivo(x.rende, 'A quantidade que vem')]); }
+  function insumo(x) { return primeira([valor(x.preco, 'O preço pago'), positivo(x.rende, 'A quantidade que vem')]) || compras(x.compras); }
+  function compras(l) {
+    var e = '';
+    if (l === null || l === undefined) return '';
+    if (!Array.isArray(l) || l.length > 10) return 'Cabem até 10 compras em cada insumo.';
+    l.forEach(function (c) {
+      c = c || {};
+      e = e || (vazio(c.preco) ? 'Falta quanto você pagou.' : '') || valor(c.preco, 'O preço pago') || (vazio(c.rende) ? 'Falta quanto vem.' : '') || positivo(c.rende, 'A quantidade que vem') ||
+        (vazio(c.n) ? 'Falta quantos você comprou.' : '') || positivo(c.n, 'Quantos você comprou') || (typeof c.dia === 'string' && /^(\d{4}-\d\d-\d\d)?$/.test(c.dia) ? '' : 'Confira o dia da compra.');
+    });
+    return e;
+  }
   function item(it) {
     var e = primeira([
       positivo(it.rende, 'O rendimento'), positivo(it.porVenda, 'As unidades por venda'),
@@ -42,7 +53,9 @@ var MGValida = (function () {
       ok(c.horasSemana, 0, 168) ? '' : 'As horas por semana vão de 0 a 168.',
       ok(c.semanas, 0, 10, true) ? '' : 'As semanas do mês precisam ser maiores que zero.',
       ok(c.profissionais, 0, 1000, true) ? '' : 'O número de profissionais precisa ser maior que zero.',
-      ok(c.ocupacao, 0, 1, true) ? '' : 'A ocupação vai de 1 a 100%.'
+      ok(c.ocupacao, 0, 1, true) ? '' : 'A ocupação vai de 1 a 100%.',
+      vazio(c.custoInsumo) || c.custoInsumo === 'ultimo' || c.custoInsumo === 'medio' ? '' : 'Escolha o último preço ou o preço médio.',
+      s.loja === null || s.loja === undefined || (typeof s.loja === 'string' && s.loja.length <= 60) ? '' : 'O nome da loja pode ter até 60 letras.'
     ]);
     if (e) return e;
     (s.custosFixos || []).forEach(function (x) { e = e || valor(x.valor, 'O custo do mês'); });

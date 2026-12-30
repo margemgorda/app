@@ -5,6 +5,7 @@ var MGConversa = (function () {
   'use strict';
   var NODE = typeof module !== 'undefined';
   var M = typeof MGMotor !== 'undefined' ? MGMotor : (NODE ? require('./motor.js') : null);
+  var P = typeof MGPedidos !== 'undefined' ? MGPedidos : (NODE ? require('./pedidos.js') : null);
   var V = typeof MGValida !== 'undefined' ? MGValida : (NODE ? require('./validar.js') : null);
   var TEXTO = 1000, FALAS = 8, MUDANCAS = 20;
   // Como a IA chama cada campo, onde ele mora nos dados e o nome que a pessoa lê.
@@ -72,8 +73,11 @@ var MGConversa = (function () {
       if (b[1] !== medidaDe(c)) return pergunta(c.nome + ' está em ' + chama(medidaDe(c), 2, o) + ' na sua lista. Quanto vem, em ' + chama(medidaDe(c), 2, o) + '?');
     }
     if (!n(x.valor) && !b) return pergunta('Quanto você paga agora em ' + c.nome + '?');
-    if (n(x.valor)) { v = cent(conta(c.preco, x)); if (!(v > 0)) return pergunta('Quanto você paga agora em ' + c.nome + '?'); c.preco = v; }
-    if (b && b[0] !== c.rende) { c.rende = b[0]; if (b[1] !== 'uso') c.compra = quanto(b[0], b[1], o); }
+    v = n(x.valor) ? cent(conta(c.preco, x)) : c.preco;
+    if (n(x.valor) && !(v > 0)) return pergunta('Quanto você paga agora em ' + c.nome + '?');
+    if (b && b[0] !== c.rende && b[1] !== 'uso') c.compra = quanto(b[0], b[1], o);
+    b = b ? b[0] : c.rende;
+    if (v !== c.preco || b !== c.rende) M.mudouPreco(c, v, b, o.hoje || P.dataDe(new Date()), !!(o.exemplo && o.exemplo(c)));
     return null;
   }
 
