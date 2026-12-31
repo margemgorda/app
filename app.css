@@ -523,3 +523,49 @@ input[type=password]{width:100%;padding:12px;font-size:1rem;font-family:inherit;
 .nota-olha{background:#FCEBDD;color:#7A3A08}
 #promocao{scroll-margin-top:80px}
 #promocao .sub-abas button{padding:11px 2px}
+
+/* agenda: barbearia e beleza (31/12) */
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.dupla button{padding:13px 6px;font-size:.9rem}
+.pe-ag{margin:18px 0 6px}
+.vira{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:.88rem;color:var(--suave)}
+.vira .btn-mini{min-width:44px;min-height:40px;font-size:1.3rem;line-height:1}
+.semana .on em{background:#fff;color:var(--escuro)}
+.semana span small{font-size:.66rem}
+.ped-q small{font-weight:500;font-size:.78rem}
+.card.s-faltou,.card.s-cancelado{opacity:.75;border-left:6px solid #C9C6C0}
+.card.s-pronto .ped-d small{color:var(--ok)}
+.vao{display:grid;grid-template-columns:56px 1fr auto;align-items:center;width:100%;text-align:left;background:none;border:1.5px dashed #BDB9B1;border-radius:14px;padding:13px 14px;margin-bottom:10px;color:var(--suave);font-weight:600}
+.vao span:first-child{font-weight:800;font-variant-numeric:tabular-nums}
+.vao b{color:var(--escuro);text-decoration:underline;font-size:.92rem}
+.pausa{display:grid;grid-template-columns:56px auto;justify-content:start;padding:2px 14px 12px 15px;color:var(--suave);font-size:.85rem}
+.pausa span{font-weight:700}
+.baixa{border-left:6px solid #D9731F}
+.baixa-l{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--linha)}
+.baixa-l:last-child{border:0;padding-bottom:0}
+.baixa-l .link{flex:1;min-width:0;text-align:left;text-decoration:none;color:var(--texto);padding:4px 0}
+.baixa-l .link b,.baixa-l .link small{display:block}
+.baixa-l .link small{color:var(--suave);font-weight:500;font-size:.8rem}
+.baixa-l>button:not(.link),.baixa-l .zap{flex:none;width:auto;padding:11px 12px;font-size:.85rem;margin:0}
+.serv-p{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.serv-p label{margin:0;font-size:.8rem;font-weight:600;color:var(--suave)}
+.serv-p input[type=text]{padding:10px;font-weight:700;margin-top:3px}
+.tempo-t{font-weight:700;font-size:.9rem;margin-bottom:6px}
+.horas .atalhos{margin-top:8px}
+.horas .atalhos button{font-variant-numeric:tabular-nums;font-size:.95rem;padding:12px 2px;background:#fff}
+.horas .atalhos button.on{background:var(--destaque)}
+.dias{margin-bottom:8px}
+.rep{margin-top:4px}
+.grandao{padding:16px;font-size:1.05rem;margin-bottom:10px}
+.exp{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:58px;border-bottom:1px solid var(--linha)}
+.exp .check{margin:0}
+.exp span{display:flex;align-items:center;gap:6px}
+.exp span i{font-style:normal;color:var(--suave);font-size:.85rem}
+.exp input[type=time]{width:74px;min-height:44px;padding:8px 2px;text-align:center}
+.exp input::-webkit-calendar-picker-indicator{display:none}
+.exp em{display:none;font-style:normal;color:var(--suave);font-size:.88rem}
+.exp.fecha span{display:none}.exp.fecha em{display:block}
+.zaps+.card{margin-top:12px}
+.lembrar summary{padding:0}.lembrar[open] summary{padding-bottom:4px}
+#cl-busca+#cl-lista{margin-top:10px}
+@media (max-width:340px){.med-topo{flex-wrap:wrap}}

@@ -31,11 +31,11 @@
     hamburgueria: { insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'lanche',
       pergunta: 'Qual é o lanche?', exemplo: 'Ex.: X-Tudo', oque: 'O que vai nele?', base: 'Conte 1 lanche.',
       campos: ['emb', 'embEntrega', 'precoHoje'], rotulos: { emb: 'Embalagem no balcão (R$)' }, desc: 'Lanches, balcão e delivery' },
-    barbearia: { insumos: 'Insumos', insumo: 'insumo', rende: 'usos', itens: 'Serviços', item: 'serviço', medida: 'uso',
+    barbearia: { agenda: true, insumos: 'Insumos', insumo: 'insumo', rende: 'usos', itens: 'Serviços', item: 'serviço', medida: 'uso',
       pergunta: 'Qual é o serviço?', exemplo: 'Ex.: corte e barba', oque: 'O que você gasta nele?', base: 'Conte 1 atendimento.',
       campos: ['minutos', 'comissaoProf', 'precoHoje'], rotulos: { minutos: 'Quanto tempo dura? (minutos)', comissaoProf: 'Comissão do barbeiro (%)' },
       desc: 'Preço pela hora da cadeira' },
-    beleza: { insumos: 'Materiais', insumo: 'material', rende: 'atendimentos', itens: 'Serviços', item: 'serviço', medida: 'uso',
+    beleza: { agenda: true, insumos: 'Materiais', insumo: 'material', rende: 'atendimentos', itens: 'Serviços', item: 'serviço', medida: 'uso',
       pergunta: 'Qual é o serviço?', exemplo: 'Ex.: manicure', oque: 'O que você gasta nele?', base: 'Conte 1 atendimento.',
       campos: ['minutos', 'categoria', 'precoHoje'], rotulos: { minutos: 'Quanto tempo dura? (minutos)' }, desc: 'Unhas, cílios, estética' },
     vendas_online: { semInsumos: true, itens: 'Produtos', item: 'produto', pergunta: 'Qual é o produto?', exemplo: 'Ex.: capinha de celular',
@@ -69,6 +69,7 @@
   function modelo(id) { return id === 'outro' ? clone(OUTRO) : MGComArvore(MG_SEGMENTOS.filter(function (s) { return s.id === id; })[0]); }
   function seg() { return estado.dados[estado.atual]; }
   function termos() { return TERMOS[estado.atual] || TERMOS.outro; }
+  function casa() { return termos().agenda ? 'agenda' : 'pedidos'; }      // onde o app abre para quem já anotou alguma coisa
   function rotulo(c) { return termos().rotulos[c] || ROTULOS[c]; }
   function plural(p) { return { 'produto': 'produtos', 'lanche': 'lanches', 'serviço': 'serviços', 'item': 'itens' }[p] || p; }
 
@@ -102,15 +103,20 @@
     var abas = [['precos', 'Preços']];
     if (!t.semInsumos) abas.push(['insumos', t.insumos]);
     if (t.pedidos) { abas.unshift(['pedidos', 'Pedidos'], ['producao', 'Produção']); abas.push(['ajustes', 'Ajustes']); }
-    else { abas.push(['canais', 'Canais'], ['ajustes', 'Ajustes']); if (aba === 'pedidos' || aba === 'producao') aba = 'precos'; }
+    else if (t.agenda) { abas.unshift(['agenda', 'Agenda'], ['clientes', 'Clientes']); abas.push(['ajustes', 'Ajustes']); }
+    else abas.push(['canais', 'Canais'], ['ajustes', 'Ajustes']);
+    // Trocou de negócio: a aba que não existe no novo vira a parecida ou Preços.
+    if (!t.pedidos && (aba === 'pedidos' || aba === 'producao')) aba = t.agenda ? 'agenda' : 'precos';
+    if (!t.agenda && (aba === 'agenda' || aba === 'clientes')) aba = t.pedidos ? 'pedidos' : 'precos';
+    var guardaCanais = t.pedidos || t.agenda;      // cinco abas embaixo: os canais moram em Ajustes
     if (t.semInsumos && aba === 'insumos') aba = 'precos';
     $('#abas').innerHTML = abas.map(function (a) {
-      return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba || (a[0] === 'ajustes' && (aba === 'contas' || (t.pedidos && aba === 'canais'))) ? 'on' : '') + '">' + a[1] + '</button>';
+      return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba || (a[0] === 'ajustes' && (aba === 'contas' || (guardaCanais && aba === 'canais'))) ? 'on' : '') + '">' + a[1] + '</button>';
     }).join('');
-    ({ pedidos: T.pedidos, producao: T.producao, precos: telaPrecos, insumos: telaInsumos, canais: telaCanais, ajustes: telaAjustes, contas: K.tela })[aba]();
-    $('#tela').setAttribute('data-uso', aba === 'pedidos' ? T.vista() : (aba === 'insumos' && t.preparo ? subaba : aba));
-    // Dentro de Ajustes moram as contas do mês e, com pedidos na barra de baixo, também os canais.
-    if (aba === 'ajustes' || aba === 'contas' || (t.pedidos && aba === 'canais')) $('#tela h1').insertAdjacentHTML('afterend', '<div class="sub-abas">' + [['ajustes', 'Geral']].concat(t.pedidos ? [['canais', 'Canais']] : [], [['contas', 'Contas do mês']]).map(function (a) {
+    ({ pedidos: T.pedidos, producao: T.producao, agenda: AG.agenda, clientes: AG.clientes, precos: telaPrecos, insumos: telaInsumos, canais: telaCanais, ajustes: telaAjustes, contas: K.tela })[aba]();
+    $('#tela').setAttribute('data-uso', aba === 'pedidos' ? T.vista() : (aba === 'agenda' ? AG.vista() : (aba === 'insumos' && t.preparo ? subaba : aba)));
+    // Dentro de Ajustes moram as contas do mês e, com pedidos ou agenda na barra de baixo, também os canais.
+    if (aba === 'ajustes' || aba === 'contas' || (guardaCanais && aba === 'canais')) $('#tela h1').insertAdjacentHTML('afterend', '<div class="sub-abas">' + [['ajustes', 'Geral']].concat(guardaCanais ? [['canais', 'Canais']] : [], [['contas', 'Contas do mês']]).map(function (a) {
       return '<button data-aba="' + a[0] + '" class="' + (a[0] === aba ? 'on' : '') + '">' + a[1] + '</button>';
     }).join('') + '</div>');
     if (MG_CONFIG.conversa && aba !== 'ajustes' && aba !== 'canais' && aba !== 'contas') $('#tela').insertAdjacentHTML('beforeend', F.botao);
@@ -1061,7 +1067,7 @@
       '<button class="btn-linha" id="trocar">Trocar de negócio</button>' +
       '<button class="btn-linha btn-perigo" id="recomecar" style="margin-top:8px">Voltar aos números de exemplo</button></div>' +
       '<div class="card"><h2 style="margin-top:0">Sua loja</h2><label for="aj_loja">Nome da loja</label><input type="text" id="aj_loja" data-aj="loja" data-tipo="txt" maxlength="40" autocomplete="organization" value="' + esc(s.loja || '') + '">' +
-      '<p class="sub" style="margin:6px 0 0">Aparece no alto do app' + (termos().pedidos ? ' e no pedido que você manda no WhatsApp' : '') + '.</p></div>' +
+      '<p class="sub" style="margin:6px 0 0">Aparece no alto do app' + (termos().pedidos ? ' e no pedido que você manda no WhatsApp' : (termos().agenda ? ' e na mensagem que você manda no WhatsApp' : '')) + '.</p></div>' +
       '<div class="card"><h2 style="margin-top:0">Sua conta</h2><p class="sub">' + esc(conta.email) + '<br>' + esc(fraseConta()) + '</p>' +
       '<button class="btn-linha" data-senha>' + (conta.senha ? 'Trocar a senha' : 'Criar uma senha') + '</button>' +
       '<button class="btn-linha" data-sair style="margin-top:8px">Sair deste aparelho</button>' +
@@ -1106,7 +1112,8 @@
     else if (el.id === 'trocar') { estado.atual = null; gravar(); pintar(); }
     else if (el.id === 'recomecar') {
       if (!el.classList.contains('armado')) { el.classList.add('armado'); el.textContent = 'Apaga o que você digitou. Toque de novo'; return; }
-      estado.dados[estado.atual] = modelo(estado.atual); gravar(); aba = 'precos'; pintar();
+      var minha = seg().config.agenda, zero = modelo(estado.atual); if (minha) zero.config.agenda = minha;      // os horários marcados continuam: o de atendimento também
+      estado.dados[estado.atual] = zero; gravar(); aba = 'precos'; pintar();
     }
   });
 
@@ -1172,7 +1179,7 @@
     var ate = a.guarda_ate ? ' até ' + dia(a.guarda_ate + 'T12:00:00') : '';
     var fim = a.teste_fim ? new Date(a.teste_fim) : null;
     abrirFolha(topoFolha(preso ? 'Quer continuar?' : 'E depois do teste?') +
-      '<p>' + (preso ? esc(a.pago_ate ? 'O seu acesso venceu em ' + dia(a.pago_ate + 'T12:00:00') + '.' : 'O seu teste grátis terminou.') + (n ? ' Você já anotou ' + n + (n === 1 ? ' pedido' : ' pedidos') + ' aqui.' : '')
+      '<p>' + (preso ? esc(a.pago_ate ? 'O seu acesso venceu em ' + dia(a.pago_ate + 'T12:00:00') + '.' : 'O seu teste grátis terminou.') + (n ? (termos().agenda ? ' Você já marcou ' + n + (n === 1 ? ' horário' : ' horários') : ' Você já anotou ' + n + (n === 1 ? ' pedido' : ' pedidos')) + ' aqui.' : '')
         : 'O seu teste vai até ' + dia(fim) + ' às ' + hora(fim) + '. Você não pôs cartão, então nada é cobrado sozinho.') + '</p>' +
       '<p class="sub">Os três planos têm o app inteiro, em todos os seus aparelhos. Se você assinar, a cobrança se repete todo mês, a cada 3 meses ou todo ano, até você cancelar.</p>' +
       '<div class="planos">' + C.planos.map(function (p) {
@@ -1323,7 +1330,7 @@
     conta = { id: sessao.id, email: sessao.email, senha: sessao.senha };
     try { localStorage.setItem(PORTA, '1'); localStorage.removeItem(FALTA); } catch (e) {}
     estado = lerLocal() || novoEstado(); lembrar(); G.abrir(conta.id); U.abrir(conta.id, N);
-    if (G.lista('pedidos', estado.atual).length) aba = 'pedidos';
+    if (G.lista('pedidos', estado.atual).length) aba = casa();
     if (estado.carregado) pintar(); else telaCarregando();
     atualizar().catch(function (e) {
       if (!conta || (e && e.caiu)) return;
@@ -1548,16 +1555,17 @@
     situacao: function () { return N.situacao().then(function (s) { estado.situacao = s; guardarLocal(); }); },
     mudou: function () {
       if (mexendo() || !estado.carregado) return;
-      if (primeira && aba === 'precos' && seg() && termos().pedidos && G.lista('pedidos', estado.atual).length) aba = 'pedidos';
+      if (primeira && aba === 'precos' && seg() && (termos().pedidos || termos().agenda) && G.lista('pedidos', estado.atual).length) aba = casa();
       primeira = false; pintar(); pintarSinal();
     },
     conflito: function () { if (!temFolha()) T.conflito(); }
   });
-  var T = MGTelasPedidos({
+  var pecas = {
     $: $, $$: $$, esc: esc, num: num, brl: brl, nfmt: nfmt, dfmt: dfmt, camada: camada, tirarCamada: tirarCamada, topo: topoFolha, erroEm: erroEm, recado: recado, semAcento: semAcento, maiuscula: maiuscula,
     seg: seg, segmento: function () { return estado.atual; }, canalVisto: function () { return canalVisto(seg()); }, paraMostrar: paraMostrar, novoId: novoId, gravar: gravar,
-    travado: travado, pintar: pintar, temFolha: temFolha, loja: function () { return seg().loja || ''; }, noCaixa: function () { return K.noCaixa(); }
-  }, G);
+    travado: travado, pintar: pintar, temFolha: temFolha, loja: function () { return seg().loja || ''; }, noCaixa: function () { return K.noCaixa(); }, agenda: function () { return !!termos().agenda; }, abrir: function (a) { aba = a; pintar(); }
+  };
+  var T = MGTelasPedidos(pecas, G), AG = MGTelasAgenda(pecas, G, T);
   var K = MGTelasContas({ $: $, $$: $$, esc: esc, brl: brl, dfmt: dfmt, recado: recado, semAcento: semAcento, seg: seg, segmento: function () { return estado.atual; }, canalVisto: function () { return canalVisto(seg()); },
     termos: termos, gravar: gravar, pintar: pintar, travado: travado, fraseTrava: fraseTrava, abrir: function (a) { aba = a; pintar(); } }, G);
   // Assistente: conversa.js confere o que a IA apontou, telas_conversa.js mostra. Desligado em config.js, o botão não aparece.

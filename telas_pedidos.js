@@ -7,6 +7,10 @@ var MGTelasPedidos = function (A, G) {
   var SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var NIVEL = { meta: ['✓', 'Na sua meta'], baixo: ['↓', 'Abaixo da sua meta'], hora: ['!', 'Não paga a sua hora inteira'], perde: ['!', 'Abaixo do custo'] };
+  // O caixa é o mesmo para quem entrega pedido e para quem atende com hora marcada: só mudam as palavras.
+  var PEDIDO = { um: 'pedido', varios: 'pedidos', anote: 'Anote os pedidos e marque o que recebeu.', gasto: 'Ingredientes, gás e embalagem', taxas: 'Taxas e imposto', feito: 'entregue', feitos: 'entregues', afazer: 'para entregar', nenhum: 'Nenhum pedido para entregar em ', cada: 'produto', un: ' un.', ver: 'data-filtro="receber"', pe: 'A venda conta no mês da entrega. As compras do mercado não entram aqui.' };
+  var HORARIO = { um: 'horário', varios: 'horários', anote: 'Marque os horários e o que recebeu.', gasto: 'O que gasta no serviço', taxas: 'Comissão, taxas e imposto', feito: 'feito', feitos: 'feitos', afazer: 'para fazer', nenhum: 'Nenhum horário em ', cada: 'serviço', un: 'x', ver: 'data-devendo', pe: 'O horário conta no mês em que acontece. As compras de material não entram aqui.' };
+  function fala() { return A.agenda() ? HORARIO : PEDIDO; }
   var SITU = { orcamento: 'Orçamento', confirmado: 'A fazer', pronto: 'Pronto', entregue: 'Entregue', cancelado: 'Cancelado' };
 
   // ---------- pequenas peças ----------
@@ -521,38 +525,38 @@ var MGTelasPedidos = function (A, G) {
   function ranking(l) {
     var rank = l.slice().sort(function (a, b) { return b.sobra - a.sobra; }), maior = Math.max(rank[0].sobra, 0.01);
     return rank.map(function (x) {
-      return '<div class="rank"><span><b>' + esc(x.nome) + '</b><b>' + brl(x.sobra) + '</b></span><div class="fio rk"><i style="width:' + largura(x.sobra / maior) + '%"></i></div><small>' + qtd(x.un) + ' un., vendeu ' + brl(x.vendido) + ' ' + seloMargem(x) + '</small></div>';
+      return '<div class="rank"><span><b>' + esc(x.nome) + '</b><b>' + brl(x.sobra) + '</b></span><div class="fio rk"><i style="width:' + largura(x.sobra / maior) + '%"></i></div><small>' + qtd(x.un) + fala().un + ', vendeu ' + brl(x.vendido) + ' ' + seloMargem(x) + '</small></div>';
     }).join('');
   }
 
   // ---------- caixa do mês ----------
   function nomeMes(m) { return MESES[+m.slice(5) - 1] + (m.slice(0, 4) === hoje().slice(0, 4) ? '' : ' de ' + m.slice(0, 4)); }
   function curto(v) { return Math.abs(v) >= 9999.5 ? qtd(Math.round(v / 100) / 10) + ' mil' : Math.round(v).toLocaleString('pt-BR'); }
-  function telaCaixa() {
-    var s = A.seg(), todos = pedidos(), agora = P.mesDe(hoje()), m = mesVisto || agora, html = '<h1>Caixa do mês</h1>' + abas2();
-    if (!todos.some(P.vale)) { $('#tela').innerHTML = html + '<div class="card comeco"><b>O caixa se monta sozinho</b><p>Anote os pedidos e marque o que recebeu. Aqui você vê o que vendeu, o que entrou e quanto ficou com você.</p></div>'; return; }
+  function telaCaixa(abas) {
+    var w = fala(), s = A.seg(), todos = pedidos(), agora = P.mesDe(hoje()), m = mesVisto || agora, html = '<h1>Caixa do mês</h1>' + (abas || abas2());
+    if (!todos.some(P.vale)) { $('#tela').innerHTML = html + '<div class="card comeco"><b>O caixa se monta sozinho</b><p>' + w.anote + ' Aqui você vê o que vendeu, o que entrou e quanto ficou com você.</p></div>'; return; }
     var ms = P.meses(todos, P.somaMeses(agora, -4), P.somaMeses(agora, 1)), topo = Math.max.apply(null, ms.map(function (x) { return x.conta.sobra; }).concat(0.01)), c = P.caixa(s, todos, m), t = c.partes, nome = nomeMes(m);
     html += '<div class="card"><p class="sub meses-t">Sobra de cada mês, em R$. Toque para ver.</p><div class="meses">' + ms.map(function (x) {
       var v = x.conta;
-      return '<button data-mes="' + x.mes + '" class="' + (x.mes === m ? 'on' : '') + (v.sobra < -0.005 ? ' mal' : '') + '" aria-pressed="' + (x.mes === m) + '" aria-label="' + esc(nomeMes(x.mes) + ': ' + (v.quantos ? 'sobra ' + brl(v.sobra) + ' em ' + plural(v.quantos, 'pedido', 'pedidos') : 'sem pedidos')) + '"><b>' + (v.quantos ? curto(v.sobra) : '') + '</b><span><i style="height:' + (v.quantos ? Math.max(4, largura(v.sobra / topo)) : 0) + '%"></i></span><small>' + (x.mes === agora ? 'agora' : MESES[+x.mes.slice(5) - 1].slice(0, 3)) + '</small></button>';
+      return '<button data-mes="' + x.mes + '" class="' + (x.mes === m ? 'on' : '') + (v.sobra < -0.005 ? ' mal' : '') + '" aria-pressed="' + (x.mes === m) + '" aria-label="' + esc(nomeMes(x.mes) + ': ' + (v.quantos ? 'sobra ' + brl(v.sobra) + ' em ' + plural(v.quantos, w.um, w.varios) : 'sem ' + w.varios)) + '"><b>' + (v.quantos ? curto(v.sobra) : '') + '</b><span><i style="height:' + (v.quantos ? Math.max(4, largura(v.sobra / topo)) : 0) + '%"></i></span><small>' + (x.mes === agora ? 'agora' : MESES[+x.mes.slice(5) - 1].slice(0, 3)) + '</small></button>';
     }).join('') + '</div></div>';
     if (c.quantos) {
       html += medidor(c, 'Sobra de ' + nome);
-      var partes = [['ingr', 'Ingredientes, gás e embalagem', t.ingredientes], ['taxa', 'Taxas e imposto', t.taxas], ['hora', 'A sua hora', t.hora], ['sobra', 'Sobra', t.sobra]], cheio = partes.reduce(function (x, p) { return x + Math.max(0, p[2]); }, 0) || 1;
-      html += '<div class="card"><h2 class="sem-topo">Para onde foi o dinheiro</h2><p class="sub">' + plural(c.quantos, 'pedido', 'pedidos') + ', ' + (c.entregues === c.quantos ? (c.quantos === 1 ? 'entregue' : 'todos entregues') : (c.entregues ? c.entregues + ' já ' + (c.entregues === 1 ? 'entregue' : 'entregues') : 'para entregar')) + '. Vendido: <b>' + brl(c.vendido) + '</b></p>' +
+      var partes = [['ingr', w.gasto, t.ingredientes], ['taxa', w.taxas, t.taxas], ['hora', 'A sua hora', t.hora], ['sobra', 'Sobra', t.sobra]], cheio = partes.reduce(function (x, p) { return x + Math.max(0, p[2]); }, 0) || 1;
+      html += '<div class="card"><h2 class="sem-topo">Para onde foi o dinheiro</h2><p class="sub">' + plural(c.quantos, w.um, w.varios) + ', ' + (c.entregues === c.quantos ? (c.quantos === 1 ? w.feito : 'todos ' + w.feitos) : (c.entregues ? c.entregues + ' já ' + (c.entregues === 1 ? w.feito : w.feitos) : w.afazer)) + '. Vendido: <b>' + brl(c.vendido) + '</b></p>' +
         '<div class="partes" aria-hidden="true">' + partes.map(function (p) { return p[2] > 0.005 ? '<i class="p-' + p[0] + '" style="flex-grow:' + Math.round(p[2] / cheio * 10000) + '"></i>' : ''; }).join('') + '</div>' +
         partes.filter(function (p) { return p[0] !== 'taxa' || p[2] > 0.005; }).map(function (p) {
           return '<div class="par"><span class="cor"><i class="p-' + p[0] + '"></i>' + p[1] + '</span><b>' + brl(p[2]) + '<small class="cinza">' + (c.vendido > 0 ? pct(p[2] / c.vendido) : '') + '</small></b></div>';
         }).join('') + '<div class="com-voce"><span>Fica com você<small>a sua hora e a sobra' + (c.falta > 0 ? ', quando receber tudo' : '') + '</small></span><b>' + brl(c.voce) + '</b></div></div>';
       if (c.perdeu > 0.99) html += '<div class="card dica"><b>' + brl(c.perdeu) + ' a menos na sua sobra</b><p>É o que os descontos e os preços abaixo do certo tiraram em ' + esc(nome) + '. ' + esc(c.produtos.slice().sort(function (a, b) { return b.perdeu - a.perdeu; })[0].nome) + ' foi o que mais pesou.</p></div>';
-    } else html += '<div class="card vazio">Nenhum pedido para entregar em ' + esc(nome) + '.</div>';
+    } else html += '<div class="card vazio">' + w.nenhum + esc(nome) + '.</div>';
     html += '<div class="card"><h2 class="sem-topo">O dinheiro que entrou</h2><div class="par"><span>Recebido em ' + esc(nome) + '</span><b class="quite">' + brl(c.recebido) + '</b></div>' +
-      '<div class="par"><span>Falta receber dos pedidos do mês</span><b class="' + (c.falta > 0 ? 'deve' : 'quite') + '">' + brl(c.falta) + '</b></div>' +
+      '<div class="par"><span>Falta receber dos ' + w.varios + ' do mês</span><b class="' + (c.falta > 0 ? 'deve' : 'quite') + '">' + brl(c.falta) + '</b></div>' +
       (c.faltaAntes > 0 ? '<div class="par"><span>Falta receber de meses anteriores</span><b class="deve">' + brl(c.faltaAntes) + '</b></div>' : '') +
-      (c.falta + c.faltaAntes > 0 ? '<button class="btn-linha" data-filtro="receber">Ver quem falta pagar</button>' : '') + '</div>';
-    if (c.produtos.length) html += '<div class="card"><h2 class="sem-topo">Quanto cada produto deixou</h2>' + ranking(c.produtos) + '</div>';
+      (c.falta + c.faltaAntes > 0 ? '<button class="btn-linha" ' + w.ver + '>Ver quem falta pagar</button>' : '') + '</div>';
+    if (c.produtos.length) html += '<div class="card"><h2 class="sem-topo">Quanto cada ' + w.cada + ' deixou</h2>' + ranking(c.produtos) + '</div>';
     if (m === agora) html += A.noCaixa();
-    $('#tela').innerHTML = html + '<p class="sub centro">A venda conta no mês da entrega. As compras do mercado não entram aqui.</p>';
+    $('#tela').innerHTML = html + '<p class="sub centro">' + w.pe + '</p>';
   }
 
   // ---------- toques nas telas ----------
@@ -584,5 +588,5 @@ var MGTelasPedidos = function (A, G) {
       '<button class="btn-cheio btn-linha" data-fica="nuvem">Ficar com a do outro aparelho</button><button class="btn-linha" data-fica="aqui" style="margin-top:8px">Ficar com a deste aparelho</button>', 'conflito');
     cam.onclick = function (e) { var b = e.target.closest('[data-fica]'); if (!b) return; G.resolver(b.getAttribute('data-fica') === 'nuvem'); A.tirarCamada(cam); A.pintar(); };
   }
-  return { pedidos: telaPedidos, producao: telaProducao, conflito: conflito, vista: function () { return vista; }, quando: function (p) { return grande(quando(p)); }, rascunho: function (d, salvou) { camadaPedido(null, true, d, salvou); } };
+  return { pedidos: telaPedidos, producao: telaProducao, caixa: telaCaixa, pecas: { medidor: medidor, telefone: telefone, tempo: tempo, plural: plural, nomeDia: nomeDia, quando: quando, ddmm: ddmm, semanaDe: semanaDe, grande: grande }, conflito: conflito, vista: function () { return vista; }, quando: function (p) { return grande(quando(p)); }, rascunho: function (d, salvou) { camadaPedido(null, true, d, salvou); } };
 };

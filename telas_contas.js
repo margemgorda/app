@@ -36,12 +36,12 @@ var MGTelasContas = function (A, G) {
     }).join('') + (r.itens.length > 5 && !todas ? '<button class="btn-linha" data-vertodas>Ver os ' + r.itens.length + '</button>' : '');
     return html + andamento(r.total) + '<p class="sub leg">Conta feita com o preço de hoje' + onde() + '. Cada venda depois dessas é sobra de verdade.</p></div>';
   }
-  // Só com pedidos: quanto das contas deste mês já está pago pela sobra.
+  // Só com pedidos ou agenda: quanto das contas deste mês já está pago pela sobra.
   function andamento(total) {
-    if (!A.termos().pedidos) return '';
+    var ag = A.termos().agenda; if (!A.termos().pedidos && !ag) return '';
     var c = P.caixa(A.seg(), G.lista('pedidos', A.segmento()), P.mesDe(hoje())); if (!c.quantos) return '';
     var v = c.partes.sobra / total;
-    return '<div class="andou"><p class="rotulo">Os pedidos deste mês</p><p class="sub">' + (c.partes.sobra <= 0 ? 'Ainda não deixaram dinheiro para as contas.' : 'Já deixam <b>' + brl(c.partes.sobra) + '</b>, ' + (v >= 1 ? 'e pagam as contas.' : pct(v) + ' das contas.')) + '</p>' + fio(v, v >= 1 ? '' : 'f-olha', pct(Math.max(0, v)) + ' das contas pagas') + '</div>';
+    return '<div class="andou"><p class="rotulo">Os ' + (ag ? 'horários' : 'pedidos') + ' deste mês</p><p class="sub">' + (c.partes.sobra <= 0 ? 'Ainda não deixaram dinheiro para as contas.' : 'Já deixam <b>' + brl(c.partes.sobra) + '</b>, ' + (v >= 1 ? 'e pagam as contas.' : pct(v) + ' das contas.')) + '</p>' + fio(v, v >= 1 ? '' : 'f-olha', pct(Math.max(0, v)) + ' das contas pagas') + '</div>';
   }
 
   function promocao(s) {

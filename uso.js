@@ -12,7 +12,7 @@ var MGUso = (function () {
     [/^Falta o nome/, 'falta_nome'], [/^Falta quanto você pag/, 'falta_preco_de_compra'], [/^Falta quantos você comprou/, 'falta_quantos_comprou'], [/^O dia da compra ainda/, 'dia_no_futuro'], [/^A senha |^Essa senha /, 'senha_fraca'], [/^Falta quanto vem/, 'falta_quanto_vem'],
     [/^Falta dizer o que vai nele/, 'receita_vazia'], [/^Falta quanto dá no total/, 'falta_total_da_receita'], [/^Escreva quantas unidades a receita faz/, 'falta_rendimento'],
     [/^Diga quanto vai de/, 'falta_quantidade'], [/^Você trocou a medida/, 'trocou_a_medida'], [/^Já existe/, 'nome_repetido'], [/^Chegou ao limite|^Cabem até/, 'limite'],
-    [/^Falta o dia/, 'falta_dia'], [/quantidade zero|^Diga a quantidade|^A quantidade precisa/, 'quantidade_zero'], [/^O desconto é maior/, 'desconto_maior'],
+    [/^Falta o dia/, 'falta_dia'], [/^Falta a hora/, 'falta_hora'], [/precisa ser depois do começo/, 'fim_antes_do_comeco'], [/quantidade zero|^Diga a quantidade|^A quantidade precisa/, 'quantidade_zero'], [/^O desconto é maior/, 'desconto_maior'],
     [/^O valor recebido é maior|^É mais do que falta receber/, 'recebeu_a_mais'], [/^Digite o valor recebido/, 'falta_valor_recebido'], [/^Confira o WhatsApp/, 'whatsapp_errado'],
     [/precisa(m)? ser maior(es)? que zero/, 'zero_nao_pode'], [/não pode ser negativo/, 'valor_fora_do_limite'], [/ vai? de |vão de /, 'fora_da_faixa'], [/^A página da taxa/, 'pagina_sem_https'],
     [/^Os dados passaram do tamanho/, 'dados_grandes'], [/^O e-mail não é igual/, 'email_diferente'], [/^Sem internet/, 'sem_internet'], [/^Não deu para/, 'nao_deu'],
@@ -21,7 +21,7 @@ var MGUso = (function () {
   function codigo(frase) { for (var i = 0; i < AVISOS.length; i++) if (AVISOS[i][0].test(frase)) return AVISOS[i][1]; return ''; }
 
   // O nome do botão é o nome do atributo dele no programa. O valor só entra nos que têm lista fixa (aba, filtro, situação).
-  var COM_VALOR = { aba: 1, vista: 1, filtro: 1, neg: 1, situ: 1, modo: 1, sub: 1, conta: 1 }, FORA = { fechar: 1, segue: 1, mais: 1, menos: 1, muda: 1, c: 1, i: 1, q: 1 };
+  var COM_VALOR = { aba: 1, vista: 1, filtro: 1, neg: 1, situ: 1, modo: 1, sub: 1, conta: 1, agv: 1, clv: 1 }, FORA = { fechar: 1, segue: 1, mais: 1, menos: 1, muda: 1, c: 1, i: 1, q: 1 };
   function botao(atributos, id, zap) {
     for (var i = 0; i < atributos.length; i++) {
       var a = atributos[i]; if (a.name.indexOf('data-') !== 0) continue;
