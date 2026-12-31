@@ -15,7 +15,7 @@
   };
 
   var ROTULOS = {
-    rende: 'Rende quantas unidades?', porVenda: 'Você vende de quantos em quantos?', minutos: 'Quanto tempo leva? (minutos)',
+    rende: 'Rende quantas unidades?', porVenda: 'O preço é para quantas unidades?', minutos: 'Quanto tempo leva? (minutos)',
     emb: 'Embalagem (R$)', embEntrega: 'Embalagem para entrega (R$)', custoDireto: 'Quanto você paga nele? (R$)',
     outros: 'Outros custos por venda (R$)', comissaoProf: 'Comissão do profissional (%)',
     margem: 'Margem só deste item (%)', precoHoje: 'Quanto você cobra hoje? (R$)', categoria: 'Categoria'
@@ -25,8 +25,8 @@
     confeitaria: { pedidos: true, insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'produto', receita: true,
       pergunta: 'O que você vende?', exemplo: 'Ex.: brigadeiro de Ninho', oque: 'O que vai nele?', base: 'Conte a receita inteira, do jeito que você faz.',
       preparo: 'Massas, recheios e coberturas. Mudou um deles, todos os produtos que usam se refazem.', exPreparo: 'massa de brigadeiro',
-      campos: ['rende', 'porVenda', 'minutos', 'emb', 'precoHoje'], marque: 'Marque o que entra na receita. A quantidade e a caixa da venda vêm depois.',
-      rotulos: { rende: 'A receita rende quantos?', minutos: 'Quanto tempo você leva na receita? (minutos)', emb: 'Embalagem de cada venda (R$)' }, dicas: { emb: 'se não está na receita' },
+      campos: ['rende', 'minutos', 'porVenda', 'emb', 'precoHoje'], lados: { faz: ['rende', 'minutos'], vende: ['porVenda', 'emb', 'precoHoje'] }, marque: 'Marque o que entra na receita. A quantidade e a caixa da venda vêm depois.',
+      rotulos: { rende: 'Quantas unidades a receita faz?' }, dicas: { rende: 'ex.: 1 bolo, 8 potes, 100 brigadeiros', minutos: 'a receita inteira, com enrolar e embalar', emb: 'se não está na receita' },
       desc: 'Bolos, doces e encomendas' },
     hamburgueria: { insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'lanche',
       pergunta: 'Qual é o lanche?', exemplo: 'Ex.: X-Tudo', oque: 'O que vai nele?', base: 'Conte 1 lanche.',
@@ -252,6 +252,20 @@
     el.textContent = frase; el.scrollIntoView({ block: 'center' });
     return true;
   }
+  // Falta um campo só: o aviso sai embaixo dele, com o cursor dentro. Some quando a pessoa digita.
+  function erroNoCampo(campo, frase) {
+    if (!frase) return false;
+    U.aviso(frase);
+    var id = campo.id + '_erro', el = document.getElementById(id);
+    if (!el) {
+      var outro = $('.erro', campo.closest('.folha')); if (outro) outro.remove();
+      el = document.createElement('p'); el.id = id; el.className = 'erro'; el.setAttribute('role', 'alert'); campo.after(el);
+      campo.setAttribute('aria-invalid', 'true'); campo.setAttribute('aria-describedby', id);
+      campo.addEventListener('input', function () { el.remove(); campo.removeAttribute('aria-invalid'); campo.removeAttribute('aria-describedby'); }, { once: true });
+    }
+    el.textContent = frase; campo.focus(); campo.scrollIntoView({ block: 'center' });
+    return true;
+  }
   function semAcento(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
   function repetido(lista, idx, nome, oQue) {
     var antes = idx >= 0 ? semAcento(lista[idx].nome) : null, n = semAcento(nome);
@@ -409,16 +423,25 @@
   }
 
   // ---------- perguntas do item (rende, tempo, embalagem...), iguais no cadastro e na edição ----------
-  var ATALHOS = { porVenda: [[1, 'Unidade'], [25, '25'], [50, '50'], [100, 'Cento']], minutos: [[15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']] };
+  var ATALHOS = { porVenda: [[1, '1'], [25, '25'], [50, '50'], [100, 'Cento'], ['', 'Outro']], minutos: [[15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']] };
   var OPCIONAL = { precoHoje: 'se já vende', margem: 'vazio = a margem do canal', categoria: 'se quiser' };
-  function camposItem(it) {
+  // O preço é para 1, 25, o cento... A quantia entra na pergunta da embalagem, na do preço de hoje e no quadro do preço.
+  function rotuloDe(c, it) {
+    var v = +it.porVenda || 1;
+    if (!termos().lados || (c !== 'emb' && c !== 'precoHoje')) return rotulo(c);
+    if (c === 'emb') return 'Embalagem ' + (v === 1 ? 'de cada unidade' : (v === 100 ? 'do cento' : 'para ' + nfmt(v))) + ' (R$)';
+    return 'Quanto você cobra hoje' + (v === 1 ? '' : (v === 100 ? ' no cento' : ' por ' + nfmt(v))) + '? (R$)';
+  }
+  // lado: 'faz' (o que sai da receita) ou 'vende'. Nos ramos sem receita, tudo junto.
+  function camposItem(it, lado) {
     var s = seg();
-    return termos().campos.map(function (c) {
+    return (lado ? termos().lados[lado] : termos().campos).map(function (c) {
       var vazio = it[c] == null || (it[c] === 0 && c !== 'rende'), id = 'f_' + c, dica = (termos().dicas || {})[c] || OPCIONAL[c];
       var v = c === 'categoria' ? it[c] || '' : (vazio ? '' : (PCT[c] ? pfmt(it[c]) : nfmt(it[c])));
-      return '<div class="pergunta"><label for="' + id + '">' + esc(rotulo(c)) + (dica ? ' <small>' + dica + '</small>' : '') + '</label>' +
-        (ATALHOS[c] ? '<div class="atalhos">' + ATALHOS[c].map(function (a) { return '<button type="button" data-poe="' + a[0] + '" class="' + (+it[c] === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>' : '') +
-        '<input type="text" id="' + id + '" data-f="' + c + '" value="' + esc(v) + '" placeholder="' + (c === 'rende' ? 'Ex.: 30' : (c === 'categoria' || dica ? '' : '0')) + '" inputmode="' + (c === 'categoria' ? 'text' : 'decimal') + '" autocomplete="off">' +
+      var a5 = ATALHOS[c] && ATALHOS[c].length === 5, fora = a5 && !ATALHOS[c].some(function (a) { return a[0] === +it[c]; });
+      return '<div class="pergunta"><label for="' + id + '"><span data-rot="' + c + '">' + esc(rotuloDe(c, it)) + '</span>' + (dica ? ' <small>' + dica + '</small>' : '') + '</label>' +
+        (ATALHOS[c] ? '<div class="atalhos' + (a5 ? ' cinco' : '') + '">' + ATALHOS[c].map(function (a) { return '<button type="button" data-poe="' + a[0] + '" class="' + (a[0] === '' ? (fora ? 'on' : '') : (+it[c] === a[0] ? 'on' : '')) + '">' + a[1] + '</button>'; }).join('') + '</div>' : '') +
+        '<input type="text" id="' + id + '" data-f="' + c + '" value="' + esc(v) + '" placeholder="' + (c === 'categoria' || c === 'rende' || dica ? '' : '0') + '" inputmode="' + (c === 'categoria' ? 'text' : 'decimal') + '" autocomplete="off"' + (a5 && !fora ? ' hidden' : '') + '>' +
         (c === 'precoHoje' && s.canais.length > 1 ? '<select id="f_canalHoje" aria-label="Onde você cobra esse preço"' + (vazio ? ' hidden' : '') + '>' + s.canais.map(function (cn, ci) {
           return '<option value="' + ci + '"' + ((+it.canalHoje || 0) === ci ? ' selected' : '') + '>' + esc(cn.nome) + '</option>';
         }).join('') + '</select>' : '') + '</div>';
@@ -432,17 +455,22 @@
       else if (v === '' && c === 'porVenda') it[c] = 1;
       else it[c] = PCT[c] ? num(v) / 100 : num(v);
     });
+    $$('[data-rot]', raiz).forEach(function (el) { el.textContent = rotuloDe(el.getAttribute('data-rot'), it); });
     var ch = $('#f_canalHoje', raiz); if (ch) { ch.hidden = it.precoHoje == null; it.canalHoje = +ch.value; }
   }
-  function faltaRende(it) { return termos().campos.indexOf('rende') >= 0 && it.rende == null ? 'Diga quantos a receita rende.' : ''; }
+  function faltaRende(it) { return termos().campos.indexOf('rende') >= 0 && it.rende == null ? 'Escreva quantas unidades a receita faz. Se é um bolo, escreva 1.' : ''; }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-poe]'); if (!b) return;
-    var i = $('input', b.closest('.pergunta')); i.value = nfmt(+b.getAttribute('data-poe')); i.dispatchEvent(new Event('input', { bubbles: true }));
+    var i = $('input', b.closest('.pergunta')), cinco = b.parentNode.classList.contains('cinco');
+    if (b.getAttribute('data-poe') === '') { i.hidden = false; $$('[data-poe]', b.parentNode).forEach(function (x) { x.classList.toggle('on', x === b); }); i.focus(); return; }   // Outro: abre o campo
+    if (cinco) i.hidden = true;
+    i.value = nfmt(+b.getAttribute('data-poe')); i.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  document.addEventListener('input', function (e) {
-    var p = e.target.closest && e.target.closest('.pergunta');
-    if (p) $$('[data-poe]', p).forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-poe') === num(e.target.value)); });
-  });
+  function marcaAtalho(campo) {
+    var p = campo.closest && campo.closest('.pergunta');
+    if (p) $$('[data-poe]', p).forEach(function (b) { var v = b.getAttribute('data-poe'); b.classList.toggle('on', v === '' ? !campo.hidden : campo.hidden === !!$('[data-poe=""]', p) && +v === num(campo.value)); });
+  }
+  document.addEventListener('input', function (e) { marcaAtalho(e.target); });
   // Tocou num campo de número: já marca o que está lá, para digitar por cima.
   document.addEventListener('focusin', function (e) {
     if (e.target.matches('input[inputmode=decimal]')) setTimeout(function () { try { e.target.setSelectionRange(0, e.target.value.length); } catch (x) {} }, 0);
@@ -453,7 +481,7 @@
   function camadaNovoItem() {
     var s = seg(), t = termos(), it = novoItem(''), k = 0, nota = '', arv = null, marcados = [];
     if (t.receita) it.rende = null;
-    var passos = ['nome'].concat(t.semInsumos ? [] : ['oque', 'quanto'], ['dados', 'preco']);
+    var passos = ['nome'].concat(t.semInsumos ? [] : ['oque', 'quanto'], t.lados ? ['dados', 'venda', 'preco'] : ['dados', 'preco']);
     var mods = estado.atual === 'outro' ? [] : modelo(estado.atual).itens.filter(function (m) { return !s.itens.some(function (x) { return semAcento(x.nome) === semAcento(m.nome); }); });
     var cam = camada('', 'produto_novo'); cam.classList.add('passos');
 
@@ -463,7 +491,7 @@
         '<div class="trilho" role="img" aria-label="Passo ' + (k + 1) + ' de ' + passos.length + '">' + passos.map(function (p, i) { return '<i class="' + (i <= k ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
         '<button class="btn-mini" data-fechar>Fechar</button></div><div class="passo" data-passo="' + passos[k] + '"></div><div class="folha-acoes"><button class="btn-cheio" data-segue>Continuar</button></div>';
       cam.oninput = null; arv = null;
-      ({ nome: passoNome, oque: passoOque, quanto: passoQuanto, dados: passoDados, preco: passoPreco })[passos[k]]($('.passo', cam), $('[data-segue]', cam));
+      ({ nome: passoNome, oque: passoOque, quanto: passoQuanto, dados: passoDados, venda: passoVenda, preco: passoPreco })[passos[k]]($('.passo', cam), $('[data-segue]', cam));
     }
     function titulo(frase, sub) { return (it.nome && k ? '<p class="olho">' + esc(it.nome) + '</p>' : '') + '<h2>' + esc(frase) + '</h2>' + (sub ? '<p class="sub">' + esc(sub) + '</p>' : ''); }
 
@@ -503,7 +531,12 @@
       arv = montarArvore($('[data-arvore]', c), it, false, function () {});
       cam.oninput = function () { arv.ler(); arv.contas(); };
     }
-    function passoDados(c) { c.innerHTML = titulo('Para fechar a conta') + camposItem(it); cam.oninput = function () { lerCampos(c, it); }; }
+    function passoDados(c) {
+      if (!t.lados) { c.innerHTML = titulo('Para fechar a conta') + camposItem(it); cam.oninput = function () { lerCampos(c, it); }; return; }
+      c.innerHTML = titulo('Quanto sai dessa receita?') + camposItem(it, 'faz') + '<div data-custo-faz>' + quadroCusto(s, it) + '</div>';
+      cam.oninput = function () { lerCampos(c, it); $('[data-custo-faz]', c).innerHTML = quadroCusto(s, it); };
+    }
+    function passoVenda(c) { c.innerHTML = titulo('Agora, a venda', semCusto(it, M.custos(s, it)) ? '' : 'Cada unidade custa ' + brl(M.custos(s, it).unidade) + ' para fazer.') + camposItem(it, 'vende'); cam.oninput = function () { lerCampos(c, it); }; }
     function passoPreco(c, segue) {
       segue.textContent = 'Salvar'; segue.setAttribute('data-muda', '');
       if (semCusto(it, M.custos(s, it))) { c.innerHTML = titulo('Falta o custo', 'Diga o que vai nele para o preço aparecer. Você também pode salvar e completar depois.'); return; }
@@ -519,7 +552,8 @@
         var tem = it.ficha.map(chaveDe); marcados.forEach(function (m) { if (tem.indexOf(m) < 0) porNaFicha(it.ficha, m); });
         if (!it.ficha.length) return ir('dados');
       } else if (p === 'quanto') { arv.ler(); if (erroEm(cam, faltaQtd(it) || V.item(it))) return; }
-      else if (p === 'dados') { lerCampos(c, it); if (erroEm(cam, faltaRende(it) || V.item(it))) return; }
+      else if (p === 'dados') { lerCampos(c, it); if (erroNoCampo($('#f_rende', c), faltaRende(it)) || erroEm(cam, V.item(it))) return; }
+      else if (p === 'venda') { lerCampos(c, it); if (erroEm(cam, V.item(it))) return; }
       else {
         if (erroEm(cam, V.item(it) || cabe(-1, s.itens, 500))) return;
         s.itens.push(it); gravar(); U.fez('produto_novo', cam); tirarCamada(cam); pintar(); recado(it.nome + ' está salvo.'); return;
@@ -572,8 +606,16 @@
       var x = M.preco(s, it, cn); if (i === ci || (x.viavel && x.foraDaFaixa)) return;
       outros += '<div class="par"><span>' + esc(cn.nome) + '</span><b>' + (x.viavel ? brl(x.preco) + '<small>sobra ' + brl(x.lucro) + '</small>' : 'não fecha') + '</b></div>';
     });
-    return (r.viavel && !r.foraDaFaixa ? '<div class="precao"><span>' + esc(s.canais[ci].nome) + '</span><b>' + brl(r.preco) + '</b><small>Sobra ' + brl(r.lucro) + (it.porVenda > 1 ? ' em cada ' + nfmt(it.porVenda) + ' unidades' : ' em cada venda') +
+    return (r.viavel && !r.foraDaFaixa ? '<div class="precao"><span>' + esc(s.canais[ci].nome) + (it.porVenda > 1 ? ', ' + (+it.porVenda === 100 ? 'o cento' : nfmt(it.porVenda) + ' unidades') : '') + '</span><b>' + brl(r.preco) + '</b><small>' + (it.porVenda > 1 ? 'Dá ' + brl(r.preco / it.porVenda) + ' por unidade. ' : '') + 'Sobra ' + brl(r.lucro) + (+it.porVenda === 100 ? ' no cento' : (it.porVenda > 1 ? ' nas ' + nfmt(it.porVenda) + ' unidades' : ' em cada venda')) +
       '. Abaixo de ' + brl(r.minimo) + (r.partes.maoDeObra > 0 ? ' não paga a sua hora inteira' : ' dá prejuízo') + '.</small></div>' : '<div class="precao"><span>As taxas e a margem passam de 100%. Ajuste em Canais.</span></div>') + avisoHoje(s, it) + (outros ? '<h3>Nos outros canais</h3>' + outros : '');
+  }
+
+  // Só o custo de fazer, sem falar em venda: a receita inteira e cada unidade que sai dela.
+  function quadroCusto(s, it) {
+    var c = M.custos(s, it), n = +it.rende;
+    if (semCusto(it, c)) return '<div class="resumo">Diga o que vai na receita e o custo aparece aqui.</div>';
+    return '<div class="resumo">Fazer a receita custa <b>' + brl(c.ficha + c.maoDeObra) + '</b>' + (c.maoDeObra ? ', com o seu tempo' : '') + '.' +
+      (n > 1 ? '<br>Ela faz ' + nfmt(n) + ': cada unidade custa <b>' + brl(c.unidade) + '</b>.' : (n > 0 ? '' : '<br>Escreva quantas unidades ela faz para ver o custo de cada uma.')) + '</div>';
   }
 
   // Quando o último preço e o médio dão custos diferentes, mostra os dois lado a lado. O que o app usa está marcado.
@@ -593,17 +635,24 @@
   function folhaItem(idx) {
     var s = seg(), t = termos(), it = clone(s.itens[idx]);
     var html = topoFolha(it.nome) + campoTexto('f_nome', 'Nome', it.nome);
+    if (t.lados) html += '<div class="sub-abas"><button data-lado="faz" class="on">Como eu faço</button><button data-lado="vende">Como eu vendo</button></div><div data-parte-item="faz">';
     if (!t.semInsumos) {
       html += '<h2>' + esc(t.oque) + '</h2><div id="ficha"></div>' + (t.receita ? '<details><summary>Fazer outra quantidade</summary><p class="sub">Muda tudo o que vai na receita e o quanto ela rende.</p><button class="btn-mini" data-escala="2">Dobrar</button> ' +
         '<button class="btn-mini" data-escala="0.5">Pela metade</button><p class="sub" id="nota-escala" hidden></p></details>' : '');
     }
-    html += '<h2>Para fechar a conta</h2>' + camposItem(it) + '<h2>Preço certo</h2><div id="prev"></div><div class="folha-acoes"><button class="btn-perigo" id="excluir">Excluir</button><button class="btn-cheio" id="salvar">Salvar</button></div>';
+    html += (t.lados ? '<h2>Quanto sai dessa receita?</h2>' + camposItem(it, 'faz') + '<div id="custo-faz"></div></div><div data-parte-item="vende" hidden>' + camposItem(it, 'vende') : '<h2>Para fechar a conta</h2>' + camposItem(it)) + '<h2>Preço certo</h2><div id="prev"></div>' + (t.lados ? '</div>' : '') + '<div class="folha-acoes"><button class="btn-perigo" id="excluir">Excluir</button><button class="btn-cheio" id="salvar">Salvar</button></div>';
     abrirFolha(html, 'produto');
     var folha = $('#folha');
     var arv = t.semInsumos ? null : montarArvore($('#ficha'), it, false, function () { previa(); });
+    function mostraLado(l) {
+      if (!t.lados) return;
+      $$('[data-parte-item]', folha).forEach(function (x) { x.hidden = x.getAttribute('data-parte-item') !== l; });
+      $$('[data-lado]', folha).forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-lado') === l); });
+    }
     function lerForm() { it.nome = $('#f_nome').value.trim(); lerCampos(folha, it); if (arv) arv.ler(); }
     function previa() {
       lerForm(); if (arv) arv.contas();
+      if (t.lados) $('#custo-faz').innerHTML = quadroCusto(s, it);
       var c = M.custos(s, it), aberta = $('#prev details') && $('#prev details').open;
       if (semCusto(it, c)) { $('#prev').innerHTML = '<div class="resumo">Diga o que vai neste ' + esc(t.item) + ' e o preço aparece aqui.</div>'; return; }
       var conta = (t.semInsumos ? '' : 'O que vai nele: <b>' + brl(c.ficha) + '</b><br>') +
@@ -621,6 +670,7 @@
     folha.oninput = previa; folha.onchange = previa;
     folha.onclick = function (e) {
       if (e.target.closest('[data-fechar]') || e.target === folha) return fecharFolha();
+      var lado = e.target.closest('[data-lado]'); if (lado) return mostraLado(lado.getAttribute('data-lado'));
       var esc_ = e.target.closest('[data-escala]');
       if (esc_) {
         lerForm();
@@ -638,7 +688,8 @@
       if (e.target.id === 'salvar') {
         lerForm();
         if (!it.nome) { $('#f_nome').focus(); return erroFolha('Falta o nome.'); }
-        if (erroFolha(faltaQtd(it) || faltaRende(it) || V.item(it) || repetido(s.itens, idx, it.nome, 'um ' + t.item))) return;
+        if (faltaQtd(it) || faltaRende(it)) mostraLado('faz');
+        if (erroFolha(faltaQtd(it)) || erroNoCampo($('#f_rende', folha), faltaRende(it)) || erroFolha(V.item(it) || repetido(s.itens, idx, it.nome, 'um ' + t.item))) return;
         s.itens[idx] = it; gravar(); U.fez('produto'); fecharFolha(); pintar();
       }
     };

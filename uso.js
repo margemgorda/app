@@ -10,7 +10,7 @@ var MGUso = (function () {
   // A frase que a pessoa leu vira um código daqui. O código nunca sai da frase, porque ela pode ter o nome de um produto.
   var AVISOS = [
     [/^Falta o nome/, 'falta_nome'], [/^Falta quanto você pag/, 'falta_preco_de_compra'], [/^Falta quantos você comprou/, 'falta_quantos_comprou'], [/^O dia da compra ainda/, 'dia_no_futuro'], [/^A senha |^Essa senha /, 'senha_fraca'], [/^Falta quanto vem/, 'falta_quanto_vem'],
-    [/^Falta dizer o que vai nele/, 'receita_vazia'], [/^Falta quanto dá no total/, 'falta_total_da_receita'], [/^Diga quantos a receita rende/, 'falta_rendimento'],
+    [/^Falta dizer o que vai nele/, 'receita_vazia'], [/^Falta quanto dá no total/, 'falta_total_da_receita'], [/^Escreva quantas unidades a receita faz/, 'falta_rendimento'],
     [/^Diga quanto vai de/, 'falta_quantidade'], [/^Você trocou a medida/, 'trocou_a_medida'], [/^Já existe/, 'nome_repetido'], [/^Chegou ao limite|^Cabem até/, 'limite'],
     [/^Falta o dia/, 'falta_dia'], [/quantidade zero|^Diga a quantidade|^A quantidade precisa/, 'quantidade_zero'], [/^O desconto é maior/, 'desconto_maior'],
     [/^O valor recebido é maior|^É mais do que falta receber/, 'recebeu_a_mais'], [/^Digite o valor recebido/, 'falta_valor_recebido'], [/^Confira o WhatsApp/, 'whatsapp_errado'],
