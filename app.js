@@ -1165,19 +1165,23 @@
     f.innerHTML = esc(fraseConta()) + (travado() ? '<button class="btn-cheio" data-assinar>Quero continuar</button>' : ' <button class="link" data-assinar>E depois?</button>');
     f.hidden = false;
   }
-  // O preço e o próximo passo, no teste e depois dele. Sem MG_CONFIG.assinar, a pessoa fala com a gente e recebe o link.
+  // O preço e o próximo passo, no teste e depois dele. Sem o link dos planos, a pessoa fala com a gente e recebe o link.
   function folhaAssinar() {
     var a = estado.situacao || {}, C = MG_CONFIG, preso = travado(), n = G.lista('pedidos', estado.atual).length;
+    var aberta = C.planos.every(function (p) { return p.link; });
     var ate = a.guarda_ate ? ' até ' + dia(a.guarda_ate + 'T12:00:00') : '';
     var fim = a.teste_fim ? new Date(a.teste_fim) : null;
     abrirFolha(topoFolha(preso ? 'Quer continuar?' : 'E depois do teste?') +
       '<p>' + (preso ? esc(a.pago_ate ? 'O seu acesso venceu em ' + dia(a.pago_ate + 'T12:00:00') + '.' : 'O seu teste grátis terminou.') + (n ? ' Você já anotou ' + n + (n === 1 ? ' pedido' : ' pedidos') + ' aqui.' : '')
         : 'O seu teste vai até ' + dia(fim) + ' às ' + hora(fim) + '. Você não pôs cartão, então nada é cobrado sozinho.') + '</p>' +
-      '<div class="card assina"><b class="preco">' + esc(C.preco) + '</b> <span>por mês</span><p class="sub">O app inteiro, em todos os seus aparelhos. Só se você quiser continuar.</p></div>' +
-      '<p class="sub">' + (C.assinar ? 'Na compra, use o mesmo e-mail daqui: <b>' + esc(conta.email) + '</b>. A gente libera o seu acesso em até 1 dia útil depois do pagamento. A cobrança se repete todo mês, até você cancelar.'
+      '<p class="sub">Os três planos têm o app inteiro, em todos os seus aparelhos. Se você assinar, a cobrança se repete todo mês, a cada 3 meses ou todo ano, até você cancelar.</p>' +
+      '<div class="planos">' + C.planos.map(function (p) {
+        var d = '<span class="nome">' + esc(p.nome) + '</span><span class="valor"><b>' + esc(p.preco) + '</b> ' + esc(p.cada) + '</span><span class="sub">' + esc(p.conta) + '</span>';
+        return aberta ? '<a class="plano" href="' + esc(p.link) + '" target="_blank" rel="noopener">' + d + '<span class="ir">Assinar o ' + esc(p.nome.toLowerCase()) + '</span></a>' : '<div class="plano">' + d + '</div>';
+      }).join('') + '</div>' +
+      '<p class="sub">' + (aberta ? 'Na compra, use o mesmo e-mail daqui: <b>' + esc(conta.email) + '</b>. A gente libera o seu acesso em até 1 dia útil depois do pagamento.'
         : 'A assinatura ainda não abriu. Fale com a gente, e a gente avisa e manda o link quando abrir. Diga o e-mail que você usa aqui: <b>' + esc(conta.email) + '</b>') + '</p>' +
-      '<div class="folha-acoes sobre">' + (C.assinar ? '<a class="btn btn-cheio" href="' + esc(C.assinar) + '" target="_blank" rel="noopener">Assinar</a>'
-        : '<a class="btn btn-cheio" href="' + esc(C.direct) + '" target="_blank" rel="noopener">Falar no direct do Instagram</a><a class="btn" href="mailto:' + esc(C.email) + '?subject=' + encodeURIComponent('Quero continuar no app') + '">Falar por e-mail</a>') + '</div>' +
+      (aberta ? '' : '<div class="folha-acoes sobre"><a class="btn btn-cheio" href="' + esc(C.direct) + '" target="_blank" rel="noopener">Falar no direct do Instagram</a><a class="btn" href="mailto:' + esc(C.email) + '?subject=' + encodeURIComponent('Quero continuar no app') + '">Falar por e-mail</a></div>') +
       '<p class="sub centro">Não quer continuar? Não precisa fazer nada. Os seus números ficam guardados' + ate + ' e depois são apagados.</p>', 'assinar');
     $('#folha').onclick = function (ev) { if (ev.target.closest('[data-fechar]') || ev.target === this) fecharFolha(); };
   }
@@ -1403,7 +1407,7 @@
       '<div id="l_robo" class="robo"></div><p class="erro" id="l_erro" role="alert"' + (frase ? '' : ' hidden') + '>' + esc(frase || '') + '</p>' +
       '<button class="btn-cheio btn-linha" id="l_vai" style="margin-top:14px">' + (volta ? 'Entrar' : 'Receber o código') + '</button>' +
       (volta ? '<p class="centro"><button type="button" class="link" id="l_esqueci">Esqueci ou não tenho senha</button></p>' : '') + '</form>' +
-      (volta ? '' : '<p class="sub centro">No primeiro acesso você ganha 7 dias grátis, sem cartão. Depois, ' + esc(MG_CONFIG.preco) + ' por mês, só se você quiser.</p>');
+      (volta ? '' : '<p class="sub centro">No primeiro acesso você ganha 7 dias grátis, sem cartão. Depois, ' + esc(MG_CONFIG.preco) + ', só se você quiser.</p>');
     MGRobo.mostrar($('#l_robo'));
     $$('[data-porta]').forEach(function (b) { b.onclick = function () { telaEmail($('#l_email').value.trim(), '', b.getAttribute('data-porta')); }; });
     function lerEmail() {
