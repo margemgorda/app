@@ -68,7 +68,7 @@ var MGTelasConversa = function (A, T, G) {
 
     // ---------- mudança de custo ou de receita ----------
     function corpoDaMudanca(p, d) {
-      var onde = '', html = '<b class="titulo">Confira como fica</b>', cn = d.seg.canais[d.canal].nome, mais = p.produtos.length > 5;
+      var parados = [], mudou = false, onde = '', html = '<b class="titulo">Confira como fica</b>', cn = d.seg.canais[d.canal].nome, mais = p.produtos.length > 5;
       p.linhas.forEach(function (l) {
         if (l.onde !== onde) html += '<h3>' + esc(l.onde) + '</h3>'; onde = l.onde;
         html += '<div class="par"><span>' + esc(l.oque) + (l.media || l.nota ? '<small class="cinza">' + esc(l.nota || 'é o que o app usa na conta') + '</small>' : '') + '</span><b>' + (l.de && l.para ? '<span class="riscado">' + esc(l.de) + '</span> ' + esc(l.para) : (l.para ? '<small class="entra">entra</small>' + esc(l.para) : '<small class="sai">sai</small><span class="riscado">' + esc(l.de) + '</span>')) + '</b></div>' +
@@ -77,10 +77,11 @@ var MGTelasConversa = function (A, T, G) {
       if (p.produtos.length) {
         html += '<h3>Os seus preços' + (d.seg.canais.length > 1 ? ' em ' + esc(cn) : '') + '</h3>';
         p.produtos.slice(0, 5).forEach(function (x) {
-          var igual = x.de != null && x.para != null && Math.abs(x.de - x.para) < 0.005;
+          var igual = x.de != null && x.para != null && Math.abs(x.de - x.para) < 0.005; if (igual) parados.push(x.custoPara - x.custoDe); else mudou = true;
           html += '<div class="par"><span>' + esc(x.nome) + (x.vendas > 1 ? ', ' + C.num(x.vendas) + ' unidades' : '') + '<small class="cinza">custo ' + (Math.abs(x.custoDe - x.custoPara) < 0.005 ? brl(x.custoPara) : 'de ' + brl(x.custoDe) + ' para ' + brl(x.custoPara)) + '</small></span><b>' +
             (x.trava ? (x.trava.naoFecha ? 'não fecha' : '') : (igual || x.de == null ? brl(x.para) + (igual ? '<small class="cinza">não muda</small>' : '') : '<span class="riscado">' + brl(x.de) + '</span> ' + brl(x.para))) + '</b></div>' + (x.trava ? '<p class="sub">' + esc(x.trava.frase) + '</p>' : '') + (x.trava && x.trava.vazio ? '' : A.avisoHoje(p.novo, p.novo.itens[x.i]));
         });
+        html += A.porqueParado(parados, mudou ? 'Onde não muda' : '');
         if (mais) html += '<p class="sub">E mais ' + (p.produtos.length - 5) + '.</p>';
       } else html += '<p class="sub">Os seus preços continuam iguais.</p>';
       return html;

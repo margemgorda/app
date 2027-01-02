@@ -990,8 +990,15 @@
   }
 
   // Depois de salvar um insumo: o que mudou, com o preço velho riscado e o novo.
+  // O custo andou e o preço ficou parado: diz por quê. l = quanto o custo andou em cada preço que ficou igual; onde = o começo, se outros mudaram.
+  function porqueParado(l, onde) {
+    var f; l = l.filter(function (v) { return Math.abs(v) >= 0.005; }); if (!l.length) return '';
+    f = l.every(function (v) { return v > 0; }) ? 'o custo subiu, mas ainda cabe no mesmo preço, porque ele termina em ,90.' :
+      (l.every(function (v) { return v < 0; }) ? 'o custo caiu, mas o preço continua o mesmo, porque ele termina em ,90.' : 'o custo mudou, mas o preço continua o mesmo, porque ele termina em ,90.');
+    return '<p class="sub" style="margin-top:10px">' + (onde ? onde + ': ' + f : 'O' + f.slice(1)) + '</p>';
+  }
   function folhaMudou(s, afetados, antes, x, frase, media) {
-    var t = termos(), mudou = false;
+    var t = termos(), mudou = false, parados = [], cartoes = '';
     var html = '<div class="folha-topo"><h2>O que mudou</h2><button class="btn-mini" data-fechar>Fechar</button></div>' +
       '<p class="sub">' + esc(frase || x.nome + ' entra em ' + afetados.length + ' ' + (afetados.length > 1 ? plural(t.item) : t.item) + '.') + '</p>' +
       (media ? '<p class="sub">O app usa o preço médio: era ' + brl(media.de) + ', agora é ' + brl(media.para) + '.</p>' + porqueMedia(media) : '');
@@ -1001,13 +1008,13 @@
         var a = antes[i][ci], d = M.preco(s, it, cn);
         if (!a.viavel || !d.viavel || (d.foraDaFaixa && a.foraDaFaixa)) return;
         var igual = Math.abs(a.preco - d.preco) < 0.005;
-        if (!igual) mudou = true;
+        if (!igual) mudou = true; else parados.push(d.custoVenda - a.custoVenda);
         linhas += '<tr><td>' + esc(cn.nome) + '</td><td class="p">' + (igual ? brl(d.preco) + '<span class="l">não mudou</span>'
           : '<span class="riscado">' + brl(a.preco) + '</span> ' + brl(d.preco)) + '</td></tr>';
       });
-      html += '<div class="card"><b>' + esc(it.nome) + '</b><table class="precos">' + linhas + '</table>' + avisoHoje(s, it) + '</div>';
+      cartoes += '<div class="card"><b>' + esc(it.nome) + '</b><table class="precos">' + linhas + '</table>' + avisoHoje(s, it) + '</div>';
     });
-    if (!mudou) html += '<p class="sub">Com o arredondamento para ,90, nenhum preço mudou.</p>';
+    html += (porqueParado(parados, mudou ? 'Onde não mudou' : '') || (mudou ? '' : '<p class="sub">Nenhum preço mudou.</p>')) + cartoes;
     html += '<div class="folha-acoes"><button class="btn-cheio" data-fechar>Entendi</button></div>';
     abrirFolha(html, 'o_que_mudou');
     var folha = $('#folha');
@@ -1616,7 +1623,7 @@
     termos: termos, gravar: gravar, pintar: pintar, travado: travado, fraseTrava: fraseTrava, abrir: function (a) { aba = a; pintar(); } }, G);
   // Assistente: conversa.js confere o que a IA apontou, telas_conversa.js mostra. Desligado em config.js, o botão não aparece.
   var F = MGTelasConversa({
-    $: $, $$: $$, esc: esc, brl: brl, camada: camada, tirarCamada: tirarCamada, recado: recado, avisoHoje: avisoHoje, porqueMedia: porqueMedia, usaMedia: usaMedia, segmento: function () { return estado.atual; },
+    $: $, $$: $$, esc: esc, brl: brl, camada: camada, tirarCamada: tirarCamada, recado: recado, avisoHoje: avisoHoje, porqueMedia: porqueMedia, usaMedia: usaMedia, porqueParado: porqueParado, segmento: function () { return estado.atual; },
     dados: function () { var t = termos(); return { seg: seg(), campos: t.campos, canal: canalVisto(seg()), uso: t.rende, pedidos: !!t.pedidos, semInsumos: !!t.semInsumos, hoje: hoje(), exemplo: exemplo }; },
     trocar: function (s) { estado.dados[estado.atual] = s; gravar(); pintar(); },
     cadastrar: function (nome, volta) { camadaInsumo(-1, { nome: nome, volta: volta }); }
