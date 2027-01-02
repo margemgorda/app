@@ -206,6 +206,7 @@
     var html = '<h1>' + esc(t.itens) + '</h1>' + (s.canais.length > 1 ? '<p class="sub">Onde você vai vender?</p><div class="canais-vista">' + s.canais.map(function (c, i) {
       return '<button data-ver="' + i + '" class="' + (i === ci ? 'on' : '') + '" aria-pressed="' + (i === ci) + '">' + esc(c.nome) + '</button>';
     }).join('') + '</div>' + (s.itens.length ? '<p class="sub compara">' + (dois ? 'Ao lado: <b>' + esc(s.canais[li].nome) + '</b> ' : '') + '<button class="link" data-comparar>' + (dois ? 'Trocar' : 'Ver dois preços lado a lado') + '</button></p>' : '') : '');
+    if (s.itens.length && usaMedia(s)) html += '<p class="sub compara">Conta pelo <b>preço médio</b> das compras. <button class="link" data-qualpreco>Mudar</button></p>';
     if (!s.itens.length) html += '<div class="card vazio">Toque em + Novo ' + esc(t.item) + ' para começar.</div>';
     s.itens.forEach(function (it, i) {
       var c = M.custos(s, it), r = M.preco(s, it, cn), dir, sub = '';
@@ -234,6 +235,7 @@
     $$('[data-item]').forEach(function (el) { el.onclick = function () { folhaItem(+el.getAttribute('data-item')); }; });
     $('#novo-item').onclick = camadaNovoItem;
     if ($('[data-comparar]')) $('[data-comparar]').onclick = folhaAoLado;
+    if ($('[data-qualpreco]')) $('[data-qualpreco]').onclick = function () { $('[data-aba=insumos]').click(); var c = $('[data-conta]'); if (c) c.closest('.card').scrollIntoView({ block: 'center' }); };
   }
 
   // "Você cobra R$ X; o certo é R$ Y", no canal em que ela cobra esse preço.
@@ -780,6 +782,13 @@
       return '<button data-conta="' + o[0] + '" data-muda aria-pressed="' + (o[0] === usa) + '" class="' + (o[0] === usa ? 'on' : '') + '">' + o[1] + '</button>';
     }).join('') + '</div><p class="sub sem-topo" style="margin-bottom:0"><b>Último preço:</b> o da sua última compra. Se ele sobe, o seu preço de venda sobe junto.<br><b>Preço médio:</b> o total que você pagou, dividido pela quantidade que comprou. O seu preço de venda muda menos.</p></div>';
   }
+  // O preço médio está na conta e faz diferença? Então a tela diz, onde quer que mostre preço.
+  function usaMedia(s) { return (s.config || {}).custoInsumo === 'medio' && s.insumos.some(function (x) { return Math.abs(M.medio(x) - M.ultimo(x)) > 1e-9; }); }
+  // O preço subiu e a média caiu (ou o contrário): diz por quê e oferece o último preço. Sem isso, parece conta errada.
+  function porqueMedia(m) {
+    if (!m.contra) return '';
+    return '<div class="nota-olha">' + (m.sobe ? 'O preço subiu, mas a média caiu' : 'O preço caiu, mas a média subiu') + (m.puxa ? ': ' + (m.puxa.dia ? 'a compra de ' + quando(m.puxa.dia) + ', por ' : 'o preço de antes, ') + brl(m.puxa.preco) + ', ainda entra na conta.' : '.') + '</div><button class="btn-linha" style="margin-top:10px" data-usaultimo data-muda>Usar o último preço em todas as compras</button>';
+  }
   function trocarConta(modo) {
     var s = seg(); if ((s.config.custoInsumo === 'medio' ? 'medio' : 'ultimo') === modo) return;
     var custo = function (it) { return M.custos(s, it).base; }, eram = s.itens.map(custo), antes = precosDe(s, s.itens);
@@ -850,11 +859,12 @@
 
   // Grava, fecha e mostra o que mudou. Com "volta", a tela de baixo continua de onde parou.
   function salvarCadastro(cam, tipo, idx, lista, x, volta, fez) {
-    var s = seg(), afetados = idx >= 0 ? itensCom(s, tipo, x.id) : [], antes = precosDe(s, afetados);
+    var s = seg(), afetados = idx >= 0 ? itensCom(s, tipo, x.id) : [], antes = precosDe(s, afetados), era = idx >= 0 ? lista[idx] : null, m = null;
+    if (era && tipo === 'insumo' && s.config.custoInsumo === 'medio' && M.compras(x).length > 1) m = M.mediaAndou(era, x);
     if (idx >= 0) lista[idx] = x; else lista.push(x);
     gravar(); U.fez(fez || (tipo === 'insumo' ? 'compra' : 'receita') + (idx >= 0 ? '' : '_nova'), cam); tirarCamada(cam); pintar();
     if (volta) { if (afetados.length) recado('Salvo. Vale para ' + quantos(afetados.length, termos().item) + '.'); volta(x); }
-    else if (afetados.length) folhaMudou(s, afetados, antes, x);
+    else if (afetados.length) folhaMudou(s, afetados, antes, x, null, m && Math.abs(m.de - m.para) >= 0.005 ? m : null);
   }
   function apagarCadastro(botao, cam, usos, fazer, volta) {
     if (!botao.classList.contains('armado')) {
@@ -980,10 +990,11 @@
   }
 
   // Depois de salvar um insumo: o que mudou, com o preço velho riscado e o novo.
-  function folhaMudou(s, afetados, antes, x, frase) {
+  function folhaMudou(s, afetados, antes, x, frase, media) {
     var t = termos(), mudou = false;
     var html = '<div class="folha-topo"><h2>O que mudou</h2><button class="btn-mini" data-fechar>Fechar</button></div>' +
-      '<p class="sub">' + esc(frase || x.nome + ' entra em ' + afetados.length + ' ' + (afetados.length > 1 ? plural(t.item) : t.item) + '.') + '</p>';
+      '<p class="sub">' + esc(frase || x.nome + ' entra em ' + afetados.length + ' ' + (afetados.length > 1 ? plural(t.item) : t.item) + '.') + '</p>' +
+      (media ? '<p class="sub">O app usa o preço médio: era ' + brl(media.de) + ', agora é ' + brl(media.para) + '.</p>' + porqueMedia(media) : '');
     afetados.forEach(function (it, i) {
       var linhas = '';
       s.canais.forEach(function (cn, ci) {
@@ -1001,7 +1012,10 @@
     abrirFolha(html, 'o_que_mudou');
     var folha = $('#folha');
     folha.oninput = null; folha.onchange = null;
-    folha.onclick = function (e) { if (e.target.closest('[data-fechar]') || e.target === folha) fecharFolha(); };
+    folha.onclick = function (e) {
+      if (e.target.closest('[data-usaultimo]')) { fecharFolha(); return trocarConta('ultimo'); }
+      if (e.target.closest('[data-fechar]') || e.target === folha) fecharFolha();
+    };
   }
 
   // ---------- canais ----------
@@ -1602,7 +1616,7 @@
     termos: termos, gravar: gravar, pintar: pintar, travado: travado, fraseTrava: fraseTrava, abrir: function (a) { aba = a; pintar(); } }, G);
   // Assistente: conversa.js confere o que a IA apontou, telas_conversa.js mostra. Desligado em config.js, o botão não aparece.
   var F = MGTelasConversa({
-    $: $, $$: $$, esc: esc, brl: brl, camada: camada, tirarCamada: tirarCamada, recado: recado, avisoHoje: avisoHoje, segmento: function () { return estado.atual; },
+    $: $, $$: $$, esc: esc, brl: brl, camada: camada, tirarCamada: tirarCamada, recado: recado, avisoHoje: avisoHoje, porqueMedia: porqueMedia, usaMedia: usaMedia, segmento: function () { return estado.atual; },
     dados: function () { var t = termos(); return { seg: seg(), campos: t.campos, canal: canalVisto(seg()), uso: t.rende, pedidos: !!t.pedidos, semInsumos: !!t.semInsumos, hoje: hoje(), exemplo: exemplo }; },
     trocar: function (s) { estado.dados[estado.atual] = s; gravar(); pintar(); },
     cadastrar: function (nome, volta) { camadaInsumo(-1, { nome: nome, volta: volta }); }

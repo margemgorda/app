@@ -29,6 +29,14 @@ var MGMotor = (function () {
     u.preco = preco; u.rende = rende; return acerta(x);
   }
 
+  // O médio antes e depois de mexer na compra, no tamanho da embalagem de agora. Ele pode andar para o lado contrário do último preço:
+  // pagou 12, depois 7,50 e agora 8,10, e a média cai. "puxa" = a compra antiga que explica isso.
+  function mediaAndou(a, b) {
+    var r = n(b.rende) > 0 ? n(b.rende) : 1, de = medio(a), para = medio(b), u = ultimo(b), sobe = u - ultimo(a), contra = sobe * (para - de) < 0 && Math.abs(para - de) * r >= 0.005, puxa = null;
+    if (contra && (de - u) * sobe > 0) puxa = compras(b).slice(0, -1).reduce(function (m, c) { return !m || (ultimo(c) - ultimo(m)) * sobe > 0 ? c : m; }, null);
+    return { de: de * r, para: para * r, sobe: sobe > 0, contra: contra, puxa: puxa ? { dia: puxa.dia, preco: ultimo(puxa) * r } : null };
+  }
+
   // Custo de cada uso do insumo: preço pago / quanto rende, pelo último preço ou pelo médio, como a pessoa escolheu.
   function custoUso(insumo, seg) { return seg && (seg.config || {}).custoInsumo === 'medio' ? medio(insumo) : ultimo(insumo); }
 
@@ -127,7 +135,7 @@ var MGMotor = (function () {
     return r;
   }
 
-  return { compras: compras, ultimo: ultimo, medio: medio, comprou: comprou, mudouPreco: mudouPreco, acerta: acerta, COMPRAS: COMPRAS, custoUso: custoUso, desgaste: desgaste, totalFixos: totalFixos, horasVendaveis: horasVendaveis,
+  return { compras: compras, ultimo: ultimo, medio: medio, comprou: comprou, mudouPreco: mudouPreco, mediaAndou: mediaAndou, acerta: acerta, COMPRAS: COMPRAS, custoUso: custoUso, desgaste: desgaste, totalFixos: totalFixos, horasVendaveis: horasVendaveis,
            valorHora: valorHora, custoFicha: custoFicha, custoPreparo: custoPreparo, custoLinha: custoLinha, custos: custos, preco: preco, noventa: noventa };
 })();
 if (typeof module !== 'undefined') module.exports = MGMotor;

@@ -145,7 +145,13 @@ var MGConversa = (function () {
     b.insumos.forEach(function (x, i) {
       diz(x.nome, 'Você paga', a.insumos[i].preco, x.preco, reais);
       diz(x.nome, 'Vem', a.insumos[i].rende, x.rende, function (q) { return quanto(q, medidaDe(x), o); });
+      if ((a.config || {}).custoInsumo !== 'medio' || M.compras(x).length < 2 || JSON.stringify(a.insumos[i]) === JSON.stringify(x)) return;
+      if (b.config.custoInsumo !== 'medio') {      // trocou para o último preço: o que entrava na conta era a média
+        l.push({ onde: x.nome, oque: 'Entra na conta', nota: 'antes era a média', de: reais(cent(M.medio(a.insumos[i]) * x.rende)), para: reais(cent(x.preco)) }); return;
+      }
+      var m = M.mediaAndou(a.insumos[i], x), k = l.length; diz(x.nome, 'Preço médio', cent(m.de), cent(m.para), reais); if (l.length > k) l[k].media = m;
     });
+    if ((a.config || {}).custoInsumo !== (b.config || {}).custoInsumo) l.push({ onde: 'Todas as compras', oque: 'O app usa', de: 'preço médio', para: 'último preço' });
     (b.preparos || []).forEach(function (p, i) {
       var q = a.preparos[i]; receita(q, p);
       diz(p.nome, 'Dá no total', q.rende, p.rende, function (v) { return quanto(v, p.medida, o); }); diz(p.nome, 'Tempo para fazer', n(q.minutos), n(p.minutos), minutos);
@@ -188,7 +194,7 @@ var MGConversa = (function () {
   }
 
   // mudancas = a lista da IA. o = { seg, campos (os do ramo), canal (o que está na tela), uso (como o ramo chama a porção) }.
-  // Uma mudança que não dá para entender vira pergunta; as outras seguem.
+  // Uma mudança que não dá para entender vira pergunta; as outras seguem. o.usaUltimo = a pessoa preferiu o último preço ao médio, neste cartão.
   function propor(mudancas, o) {
     var novo = clone(o.seg), perguntas = [], fora = false;
     (Array.isArray(mudancas) ? mudancas : []).slice(0, MUDANCAS).forEach(function (x) {
@@ -198,6 +204,7 @@ var MGConversa = (function () {
       if (!p) return;
       novo = antes; if (!p.frase) fora = true; else if (!perguntas.some(function (y) { return y.frase === p.frase; })) perguntas.push(p);
     });
+    if (o.usaUltimo && (novo.config || {}).custoInsumo === 'medio') novo.config.custoInsumo = 'ultimo';
     return { novo: novo, linhas: comparar(o.seg, novo, o), produtos: precos(o.seg, novo, o), perguntas: perguntas, fora: fora };
   }
 

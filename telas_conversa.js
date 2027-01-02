@@ -71,8 +71,8 @@ var MGTelasConversa = function (A, T, G) {
       var onde = '', html = '<b class="titulo">Confira como fica</b>', cn = d.seg.canais[d.canal].nome, mais = p.produtos.length > 5;
       p.linhas.forEach(function (l) {
         if (l.onde !== onde) html += '<h3>' + esc(l.onde) + '</h3>'; onde = l.onde;
-        html += '<div class="par"><span>' + esc(l.oque) + '</span><b>' + (l.de && l.para ? '<span class="riscado">' + esc(l.de) + '</span> ' + esc(l.para) : (l.para ? '<small class="entra">entra</small>' + esc(l.para) : '<small class="sai">sai</small><span class="riscado">' + esc(l.de) + '</span>')) + '</b></div>' +
-          (l.longe ? '<p class="olha">Mudou bastante. Confira se o número é esse mesmo.</p>' : '');
+        html += '<div class="par"><span>' + esc(l.oque) + (l.media || l.nota ? '<small class="cinza">' + esc(l.nota || 'é o que o app usa na conta') + '</small>' : '') + '</span><b>' + (l.de && l.para ? '<span class="riscado">' + esc(l.de) + '</span> ' + esc(l.para) : (l.para ? '<small class="entra">entra</small>' + esc(l.para) : '<small class="sai">sai</small><span class="riscado">' + esc(l.de) + '</span>')) + '</b></div>' +
+          (l.longe ? '<p class="olha">Mudou bastante. Confira se o número é esse mesmo.</p>' : '') + (l.media ? A.porqueMedia(l.media) : '');
       });
       if (p.produtos.length) {
         html += '<h3>Os seus preços' + (d.seg.canais.length > 1 ? ' em ' + esc(cn) : '') + '</h3>';
@@ -90,10 +90,16 @@ var MGTelasConversa = function (A, T, G) {
       aposentar(); lembra('app', 'Mostrei para confirmar: ' + C.resumo({ linhas: p.linhas, perguntas: [] }));
       cartao = { el: por(corpoDaMudanca(p, d) + BOTOES, 'cartao'), p: p, foi: JSON.stringify(d.seg) };
     }
+    // O custo caiu com a compra mais cara, por causa do preço médio: refaz o cartão com o último preço. Só vale quando a pessoa salvar.
+    function usaUltimo() {
+      var d = A.dados(), c = cartao, m; if (!c) return;
+      d.usaUltimo = c.usaUltimo = true; m = c.p.mudancas; c.p = C.propor(m, d); c.p.mudancas = m; c.foi = JSON.stringify(d.seg); c.el.innerHTML = corpoDaMudanca(c.p, d) + BOTOES;
+      lembra('app', 'A pessoa preferiu usar o último preço de compra. Mostrei de novo para confirmar.');
+    }
     function confirma() {
-      var d = A.dados(), c = cartao, antes = JSON.stringify(d.seg), depois; if (!c) return;
+      var d = A.dados(), c = cartao, antes = JSON.stringify(d.seg), depois, m; if (!c) return;
       if (antes !== c.foi) {                                                         // os números mudaram depois que o cartão apareceu: refaz e pede de novo
-        c.p = C.propor(c.p.mudancas, d); c.foi = antes; c.el.innerHTML = '<p class="olha">Os seus números mudaram. Confira de novo.</p>' + corpoDaMudanca(c.p, d) + BOTOES; return;
+        d.usaUltimo = c.usaUltimo; m = c.p.mudancas; c.p = C.propor(m, d); c.p.mudancas = m; c.foi = antes; c.el.innerHTML = '<p class="olha">Os seus números mudaram. Confira de novo.</p>' + corpoDaMudanca(c.p, d) + BOTOES; return;
       }
       A.trocar(c.p.novo); depois = JSON.stringify(A.dados().seg); cartao = null; U.fez('conversa_mudanca');
       $('.titulo', c.el).textContent = 'Salvo'; $('.folha-acoes', c.el).outerHTML = '<div class="folha-acoes"><button data-desfaz data-muda>Desfazer</button></div>'; c.el.classList.add('salvo');
@@ -124,7 +130,7 @@ var MGTelasConversa = function (A, T, G) {
       por('<b class="titulo">O preço certo' + (d.seg.canais.length > 1 ? ' em ' + esc(cn.nome) : '') + '</b>' + l.map(function (i) {
         var it = d.seg.itens[i], r = M.preco(d.seg, it, cn), nao = C.semPreco(d.seg, it, cn);
         return '<div class="par"><span>' + esc(it.nome) + (it.porVenda > 1 ? ', ' + C.num(it.porVenda) + ' unidades' : '') + (nao && nao.vazio ? '' : '<small class="cinza">custo ' + brl(r.custoVenda) + '</small>') + '</span><b>' + (nao ? (nao.naoFecha ? 'não fecha' : '') : brl(r.preco) + '<small>sobra ' + brl(r.lucro) + '</small>') + '</b></div>' + (nao ? '<p class="sub">' + esc(nao.frase) + '</p>' : '') + (nao && nao.vazio ? '' : A.avisoHoje(d.seg, it));
-      }).join(''), 'cartao');
+      }).join('') + (A.usaMedia(d.seg) ? '<p class="sub">Conta pelo preço médio das compras.</p>' : ''), 'cartao');
     }
 
     caixa.oninput = crescer;
@@ -142,6 +148,7 @@ var MGTelasConversa = function (A, T, G) {
       if (b.hasAttribute('data-responde')) return manda(b.textContent);
       if (b.hasAttribute('data-cadastra')) return A.cadastrar(b.getAttribute('data-cadastra'), function (x) { b.outerHTML = '<span class="feito">' + esc(x.nome) + ' está na lista</span>'; });
       if (b.hasAttribute('data-naoera')) { aposentar(); U.mais('fez:conversa_naoera'); lembra('app', 'A pessoa disse que não era isso. Nada foi salvo.'); por('<p>Nada foi salvo. Escreva de outro jeito, com o nome do produto e o número.</p>'); caixa.focus(); return; }
+      if (b.hasAttribute('data-usaultimo')) return usaUltimo();
       if (b.hasAttribute('data-confirma')) return confirma();
       if (b.hasAttribute('data-desfaz')) return f._desfaz();
       if (b.hasAttribute('data-pedido')) return f._pedido();
