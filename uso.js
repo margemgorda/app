@@ -21,7 +21,7 @@ var MGUso = (function () {
   function codigo(frase) { for (var i = 0; i < AVISOS.length; i++) if (AVISOS[i][0].test(frase)) return AVISOS[i][1]; return ''; }
 
   // O nome do botão é o nome do atributo dele no programa. O valor só entra nos que têm lista fixa (aba, filtro, situação).
-  var COM_VALOR = { aba: 1, vista: 1, filtro: 1, neg: 1, situ: 1, modo: 1, sub: 1, conta: 1, agv: 1, clv: 1 }, FORA = { fechar: 1, segue: 1, mais: 1, menos: 1, muda: 1, c: 1, i: 1, q: 1 };
+  var COM_VALOR = { aba: 1, vista: 1, filtro: 1, neg: 1, situ: 1, modo: 1, sub: 1, conta: 1, agv: 1, clv: 1, resp: 1 }, FORA = { fechar: 1, segue: 1, mais: 1, menos: 1, muda: 1, c: 1, i: 1, q: 1 };
   function botao(atributos, id, zap) {
     for (var i = 0; i < atributos.length; i++) {
       var a = atributos[i]; if (a.name.indexOf('data-') !== 0) continue;

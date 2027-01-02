@@ -2,7 +2,7 @@
 // Cor sempre com palavra ou sinal junto: verde = certo, laranja = olhar, vermelho = problema.
 var MGTelasPedidos = function (A, G) {
   'use strict';
-  var P = MGPedidos, M = MGMotor, L = MGLeitura, U = MGUso, $ = A.$, $$ = A.$$, esc = A.esc, brl = A.brl;
+  var P = MGPedidos, M = MGMotor, L = MGLeitura, U = MGUso, Resp = MGResposta, $ = A.$, $$ = A.$$, esc = A.esc, brl = A.brl;
   var vista = 'pedidos', filtro = 'abertos', diaVisto = '', mesVisto = '', prazo = '7', aberto = {};
   var SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -359,9 +359,9 @@ var MGTelasPedidos = function (A, G) {
     if (c.pago > 0 && p.situacao !== 'cancelado') l.push(c.falta > 0 ? 'Falta: ' + brl(c.falta) : 'Está tudo pago.');      // cancelado não cobra
     return l.join('\n');
   }
-  function linkZap(p) {
+  function linkZap(p, texto) {
     var cl = p.cliente_id && G.um('clientes', p.cliente_id), t = cl ? cl.telefone : '';
-    return 'https://wa.me/' + (t.length >= 10 ? (t.length <= 11 ? '55' + t : t) : '') + '?text=' + encodeURIComponent(mensagem(p));
+    return 'https://wa.me/' + (t.length >= 10 ? (t.length <= 11 ? '55' + t : t) : '') + '?text=' + encodeURIComponent(texto || mensagem(p));
   }
   // O mesmo pedido em imagem, com o nome da loja. O link do WhatsApp só leva texto: a imagem vai pelo compartilhar do celular.
   var INTEIRO = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -392,6 +392,56 @@ var MGTelasPedidos = function (A, G) {
       });
     };
   }
+  // "Achou caro?": a resposta pronta para o orçamento, com a conta já feita. A sobra aparece só aqui, nunca na mensagem.
+  var CARO = [['caro', 'Achou caro'], ['valor', 'Só tem um valor'], ['desconto', 'Quer desconto'], ['sumiu', 'Sumiu']];
+  function camadaResposta(id, mudou) {
+    var caso = 'caro', pct = 0.05, tem = 0, cam = A.camada(A.topo('O que responder?') + '<div class="sub-abas casos">' + CARO.map(function (c) { return '<button data-resp="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div><div data-meio></div>' +
+      '<label for="r_txt">Mensagem <small>mude o que quiser</small></label><textarea id="r_txt" class="escrito" rows="5" maxlength="1000"></textarea><a class="btn zap manda-r" target="_blank" rel="noopener">Mandar no WhatsApp</a><div data-pe></div>', 'resposta');
+    function atual() { return G.um('pedidos', id); }
+    function link() { $('.manda-r', cam).href = linkZap(atual(), $('#r_txt', cam).value.trim() || ' '); }
+    function texto(s) { $('#r_txt', cam).value = s; link(); }
+    function meio() {
+      var p = atual(), c = P.conta(p);
+      $('[data-meio]', cam).innerHTML = caso === 'valor' ? '<label for="r_tem">Quanto a pessoa quer gastar? (R$)</label><input type="text" inputmode="decimal" id="r_tem" autocomplete="off" placeholder="0,00" value="' + (tem ? A.dfmt(tem) : '') + '"><div data-conta></div>'
+        : (caso === 'desconto' ? '<p class="rotulo">Quanto de desconto?</p><div class="sub-abas">' + [0, 0.05, 0.1, 0.15].map(function (d) { return '<button data-pct="' + d + '" aria-pressed="' + (d === pct) + '" class="' + (d === pct ? 'on' : '') + '">' + (d ? d * 100 + '%' : 'Nenhum') + '</button>'; }).join('') + '</div><div data-conta></div>'
+          : (caso === 'sumiu' ? '<p class="sub">O orçamento é para ' + esc(quando(p)) + '.</p>' : '<p class="sub">Mostre o que está incluído e descubra quanto a pessoa quer gastar.</p>'));
+      $$('[data-resp]', cam).forEach(function (b) { var s = b.getAttribute('data-resp') === caso; b.classList.toggle('on', s); b.setAttribute('aria-pressed', s); });
+      conta(c);
+    }
+    function conta() {
+      var p = atual(), c = P.conta(p), onde = $('[data-conta]', cam), pe = $('[data-pe]', cam), r, d; pe.innerHTML = '';
+      if (caso === 'caro') return texto(Resp.caro(p));
+      if (caso === 'sumiu') return texto(Resp.sumiu(p, hoje()));
+      if (caso === 'desconto') {
+        d = Resp.comDesconto(p, pct);
+        onde.innerHTML = '<p class="so-voce">Só você vê</p>' + medidor(d.depois, 'Sobra' + (pct ? ' com o desconto' : ' hoje')) + (pct ? '<p class="sub">Tira ' + brl(d.tira) + ' da sua sobra, que era ' + brl(d.antes.sobra) + '.</p>' : (c.folga > 0 ? '<p class="sub">Dá para tirar até ' + brl(c.folga) + ' e ficar na sua meta.</p>' : '<p class="sub">Qualquer desconto sai da sua sobra.</p>'));
+        if (pct) pe.innerHTML = '<button class="btn-linha" data-aplica data-muda>Pôr o desconto no orçamento</button>';
+        return texto(Resp.desconto(p, pct));
+      }
+      if (!(tem > 0)) { onde.innerHTML = '<p class="sub">Digite o valor e o app diz quanto cabe.</p>'; return texto(Resp.caro(p)); }
+      r = Resp.caber(p, tem);
+      onde.innerHTML = '<p class="so-voce">Só você vê</p>' + (!r ? '<div class="nota-olha">Não cabe nesse valor: o pedido é ' + brl(c.total) + ' e não dá para fazer menos.</div>' : (r.igual ? '<div class="nota-ok">Cabe o pedido inteiro.</div>'
+        : '<div class="card ver-i">' + r.p.itens.map(function (l) { return '<div class="par"><span>' + esc(l.nome) + '</span><b>' + qtd(l.un) + '</b></div>'; }).join('') + '<div class="par forte"><span>Fica</span><b>' + brl(r.total) + '</b></div><div class="par"><span>Sobra para você</span><b>' + brl(P.conta(r.p).sobra) + '</b></div></div><p class="sub">Cada unidade continua no mesmo preço.</p>'));
+      if (r && !r.igual) pe.innerHTML = '<button class="btn-linha" data-aplica data-muda>Mudar o orçamento para isso</button>';
+      texto(Resp.tenho(p, tem));
+    }
+    cam.addEventListener('input', function (e) {
+      if (e.target.id === 'r_txt') return link();
+      if (e.target.id === 'r_tem') { tem = A.num(e.target.value) || 0; conta(); }
+    });
+    cam.onclick = function (e) {
+      var b = e.target.closest('button'), p = atual();
+      if (e.target === cam || !p || (b && b.hasAttribute('data-fechar'))) return A.tirarCamada(cam);
+      if (!b) return;
+      if (b.hasAttribute('data-resp')) { caso = b.getAttribute('data-resp'); meio(); if (caso === 'valor' && !tem) $('#r_tem', cam).focus(); return; }
+      if (b.hasAttribute('data-pct')) { pct = +b.getAttribute('data-pct'); return meio(); }
+      if (b.hasAttribute('data-aplica')) {
+        var q = caso === 'desconto' ? Resp.comDesconto(p, pct).p : Resp.caber(p, tem).p;
+        G.por('pedidos', q); A.tirarCamada(cam); mudou(); A.recado('Orçamento mudado: agora é ' + brl(P.conta(q).total) + '.');
+      }
+    };
+    meio();
+  }
   function camadaVer(id) {
     var cam = A.camada('', 'pedido');
     function desenhar() {
@@ -399,7 +449,7 @@ var MGTelasPedidos = function (A, G) {
       var c = P.conta(p), ab = P.aberto(p) || p.situacao === 'entregue', rol = $('.folha-in', cam).scrollTop;
       $('.folha-in', cam).innerHTML = A.topo(p.cliente_nome) + '<p class="sub ver-q">' + esc(grande(quando(p))) + ', ' + (p.modo === 'entrega' ? 'entrega' : 'retirada') + (p.canal ? '. ' + esc(p.canal) : '') + (P.atrasado(p, hoje()) ? ' ' + selo('n-perde', 'Atrasado', '!') : '') + '</p>' +
         (ab ? '<div class="etapas" role="group" aria-label="Situação do pedido">' + ['confirmado', 'pronto', 'entregue'].map(function (x) { return '<button data-situ="' + x + '" data-muda class="s-' + x + (p.situacao === x ? ' on' : '') + '" aria-pressed="' + (p.situacao === x) + '">' + SITU[x] + '</button>'; }).join('') + '</div>'
-          : '<div class="aviso">' + (p.situacao === 'orcamento' ? 'É um orçamento: ainda não entra na produção.' : 'Pedido cancelado.') + '</div><button class="btn-cheio btn-linha" data-situ="confirmado" data-muda>' + (p.situacao === 'orcamento' ? 'Confirmou! Virar pedido' : 'Reabrir o pedido') + '</button>') +
+          : '<div class="aviso">' + (p.situacao === 'orcamento' ? 'É um orçamento: ainda não entra na produção.' : 'Pedido cancelado.') + '</div><button class="btn-cheio btn-linha" data-situ="confirmado" data-muda>' + (p.situacao === 'orcamento' ? 'Confirmou! Virar pedido' : 'Reabrir o pedido') + '</button>' + (p.situacao === 'orcamento' ? '<button class="btn-linha" data-caro>Achou caro? Veja o que responder</button>' : '')) +
         '<div class="card ver-i">' + p.itens.map(function (l) {
           return '<div class="par"><span>' + qtd(l.un) + ' ' + esc(l.nome) + '<small class="cinza">' + (p.situacao === 'confirmado' ? qtd(l.feito) + ' de ' + qtd(l.un) + ' feitos' : brl(l.preco) + (l.un !== l.vendas ? ' por ' + qtd(l.un / l.vendas) : ' cada')) + '</small></span><b>' + brl(l.preco * l.vendas) + '</b></div>';
         }).join('') + (c.desconto ? '<div class="par"><span>Desconto</span><b>- ' + brl(c.desconto) + '</b></div>' : '') + (c.frete ? '<div class="par"><span>Entrega</span><b>' + brl(c.frete) + '</b></div>' : '') +
@@ -434,6 +484,7 @@ var MGTelasPedidos = function (A, G) {
       }
       if (b.hasAttribute('data-despaga')) { p.pagamentos.splice(+b.getAttribute('data-despaga'), 1); return salva(p); }
       if (b.hasAttribute('data-imagem')) return camadaImagem(p);
+      if (b.hasAttribute('data-caro')) return camadaResposta(id, function () { desenhar(); A.pintar(); });
       if (b.hasAttribute('data-edita')) { A.tirarCamada(cam); return camadaPedido(p, false); }
       if (b.hasAttribute('data-exclui')) {
         if (!b.classList.contains('armado')) { b.classList.add('armado'); b.textContent = 'Toque de novo'; return; }

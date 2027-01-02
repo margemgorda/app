@@ -569,3 +569,21 @@ input[type=password]{width:100%;padding:12px;font-size:1rem;font-family:inherit;
 .lembrar summary{padding:0}.lembrar[open] summary{padding-bottom:4px}
 #cl-busca+#cl-lista{margin-top:10px}
 @media (max-width:340px){.med-topo{flex-wrap:wrap}}
+
+/* ---------- dois preços lado a lado ---------- */
+.compara{margin:-4px 0 12px}
+.compara b{color:var(--texto)}
+.dois-precos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.dois-precos>div{display:flex;flex-direction:column;justify-content:space-between;gap:3px;background:var(--fundo);border-radius:10px;padding:9px 11px;min-width:0}
+.dois-precos span{display:block;font-size:.76rem;font-weight:600;color:var(--suave);line-height:1.25}
+.dois-precos .preco{font-weight:800;font-size:1.2rem;color:var(--escuro);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dois-precos .preco small{display:block;font-weight:600;font-size:.78rem;color:var(--ok)}
+.dois-precos .preco .nao{color:var(--erro);font-size:.88rem}
+
+/* ---------- achou caro? ---------- */
+[data-caro]{margin-bottom:12px}
+.sub-abas.casos{display:grid;grid-template-columns:1fr 1fr}
+.escrito{width:100%;font:inherit;font-size:16px;line-height:1.45;border:1px solid var(--linha);border-radius:10px;padding:12px;background:#fff;color:var(--texto);resize:vertical;min-height:132px}
+.manda-r{margin:10px 0 4px}
+.so-voce{margin:12px 0 6px;font-size:.76rem;font-weight:700;color:var(--suave)}
+@media (max-width:330px){.mais{padding:15px 14px}}

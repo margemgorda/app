@@ -32,7 +32,7 @@ var MGContas = (function () {
     return { total: total, itens: itens, media: bons.length ? media : null, vendas: mix, porDia: mix === null ? null : Math.ceil(mix / DIAS) };
   }
 
-  // Desconto: quanto a sobra cai e quanto a mais precisa vender para ficar com o mesmo dinheiro.
+  // Desconto: quanto a sobra cai e quanto a mais precisa vender para sobrar o mesmo.
   function desconto(seg, item, canal, d) {
     var a = venda(seg, item, canal); if (!a) return null;
     var por = cent(a.preco * (1 - d)), b = venda(seg, item, canal, por);

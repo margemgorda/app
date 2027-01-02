@@ -43,9 +43,12 @@ function MGComMedida(s) {
   });
   return s;
 }
+// No app não tem aba: o que a planilha chama de EQUILIBRIO mora em Contas do mês. Quem já tinha o texto salvo vê o novo ao abrir o canal.
+function MGSemAba(texto) { return String(texto || '').replace(/\b(vai )?na (aba )?EQUILIBRIO/g, function (x, v) { return (v || '') + 'em Contas do mês'; }); }
 function MGComArvore(seg) {
   var s = MGComMedida(JSON.parse(JSON.stringify(seg)));
-  (s.custosFixos || []).forEach(function (c) { c.nome = c.nome.replace(' (vem da aba MEI 2027)', ''); });   // no app não tem aba
+  (s.custosFixos || []).forEach(function (c) { c.nome = c.nome.replace(' (vem da aba MEI 2027)', ''); });
+  (s.canais || []).forEach(function (c) { if (c.obs) c.obs = MGSemAba(c.obs); });
   if (!MG_PREPAROS[s.id]) return s;
   s.preparos = s.preparos || [];
   MG_PREPAROS[s.id].forEach(function (m) {

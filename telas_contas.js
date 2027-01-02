@@ -55,7 +55,7 @@ var MGTelasContas = function (A, G) {
       '<div class="par"><span>De ' + brl(r.de) + ' por</span><b>' + brl(r.por) + '</b></div>' +
       '<div class="par"><span>Cada venda deixava</span><b>' + brl(r.antes) + '</b></div>' +
       '<div class="par"><span>Com o desconto, deixa</span><b class="' + (r.depois > 0.005 ? '' : 'deve') + '">' + brl(r.depois) + '</b></div>' +
-      '<div class="' + (r.extra === null || r.extra > 0.5 ? 'nota-olha' : 'nota-ok') + '">' + (r.extra === null ? 'Nesse preço, vender mais não resolve: cada venda sai no prejuízo.' : 'Para ficar com o mesmo dinheiro, precisa vender <b>' + pct(r.extra) + ' a mais</b>: ' + dez + ' no lugar de 10.') + '</div></div>';
+      '<div class="' + (r.extra === null || r.extra > 0.5 ? 'nota-olha' : 'nota-ok') + '">' + (r.extra === null ? 'Nesse preço, vender mais não resolve: cada venda sai no prejuízo.' : 'Para sobrar o mesmo, precisa vender <b>' + pct(r.extra) + ' a mais</b>: ' + dez + ' no lugar de 10.') + '</div></div>';
   }
 
   function mei(s) {

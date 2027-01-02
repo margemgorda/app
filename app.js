@@ -22,13 +22,13 @@
   };
   // receita: o ramo faz receita que rende várias unidades. preparo: o ramo tem o que a pessoa faz (massa, recheio).
   var TERMOS = {
-    confeitaria: { pedidos: true, insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'produto', receita: true,
+    confeitaria: { pedidos: true, insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'produto', receita: true, aoLado: /ifood/i,
       pergunta: 'O que você vende?', exemplo: 'Ex.: brigadeiro de Ninho', oque: 'O que vai nele?', base: 'Conte a receita inteira, do jeito que você faz.',
       preparo: 'Massas, recheios e coberturas. Mudou um deles, todos os produtos que usam se refazem.', exPreparo: 'massa de brigadeiro',
       campos: ['rende', 'minutos', 'porVenda', 'emb', 'precoHoje'], lados: { faz: ['rende', 'minutos'], vende: ['porVenda', 'emb', 'precoHoje'] }, marque: 'Marque o que entra na receita. A quantidade e a caixa da venda vêm depois.',
       rotulos: { rende: 'Quantas unidades a receita faz?' }, dicas: { rende: 'ex.: 1 bolo, 8 potes, 100 brigadeiros', minutos: 'a receita inteira, com enrolar e embalar', emb: 'se não está na receita' },
       desc: 'Bolos, doces e encomendas' },
-    hamburgueria: { insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'lanche',
+    hamburgueria: { insumos: 'Insumos', insumo: 'insumo', rende: 'porções', itens: 'Cardápio', item: 'lanche', aoLado: /ifood/i,
       pergunta: 'Qual é o lanche?', exemplo: 'Ex.: X-Tudo', oque: 'O que vai nele?', base: 'Conte 1 lanche.',
       campos: ['emb', 'embEntrega', 'precoHoje'], rotulos: { emb: 'Embalagem no balcão (R$)' }, desc: 'Lanches, balcão e delivery' },
     barbearia: { agenda: true, insumos: 'Insumos', insumo: 'insumo', rende: 'usos', itens: 'Serviços', item: 'serviço', medida: 'uso',
@@ -176,11 +176,36 @@
 
   // ---------- preços: um canal por vez, um preço por item ----------
   function canalVisto(s) { var c = (estado.canalVisto || {})[estado.atual] || 0; return c < s.canais.length ? c : 0; }
+  // O segundo preço, ao lado: nos ramos com iFood já vem ele. Fica guardado no aparelho, como o canal visto. -1 = sem comparar.
+  function canalAoLado(s, ci) {
+    var quer = (estado.aoLado || {})[estado.atual], i;
+    if (quer === '') return -1;
+    for (i = 0; i < s.canais.length; i++) if (i !== ci && (quer ? s.canais[i].nome === quer : termos().aoLado && termos().aoLado.test(s.canais[i].nome))) return i;
+    return -1;
+  }
+  function folhaAoLado() {
+    var s = seg(), ci = canalVisto(s), li = canalAoLado(s, ci);
+    abrirFolha(topoFolha('Comparar com qual canal?') + '<p class="sub">O preço dele aparece ao lado de ' + esc(s.canais[ci].nome) + '.</p>' + s.canais.map(function (c, i) {
+      return i === ci ? '' : '<button class="op' + (i === li ? ' on' : '') + '" data-aolado="' + i + '" aria-pressed="' + (i === li) + '">' + esc(c.nome) + '</button>';
+    }).join('') + '<button class="btn-linha" data-aolado="-1">Não comparar</button>', 'comparar');
+    $('#folha').onclick = function (e) {
+      if (e.target.closest('[data-fechar]') || e.target === this) return fecharFolha();
+      var b = e.target.closest('[data-aolado]'); if (!b) return;
+      var i = +b.getAttribute('data-aolado');
+      estado.aoLado = estado.aoLado || {}; estado.aoLado[estado.atual] = i < 0 ? '' : s.canais[i].nome;
+      guardarLocal(); fecharFolha(); pintar();
+    };
+  }
+  // O preço de um item num canal, do jeito que aparece na lista.
+  function precoCurto(s, it, cn) {
+    var r = M.preco(s, it, cn);
+    return !r.viavel ? '<span class="nao">não fecha</span>' : (r.foraDaFaixa ? '<span class="nao">não serve</span>' : brl(r.preco) + '<small>sobra ' + brl(r.lucro) + '</small>');
+  }
   function telaPrecos() {
-    var s = seg(), t = termos(), ci = canalVisto(s), cn = s.canais[ci];
+    var s = seg(), t = termos(), ci = canalVisto(s), cn = s.canais[ci], li = canalAoLado(s, ci), dois = li >= 0;
     var html = '<h1>' + esc(t.itens) + '</h1>' + (s.canais.length > 1 ? '<p class="sub">Onde você vai vender?</p><div class="canais-vista">' + s.canais.map(function (c, i) {
       return '<button data-ver="' + i + '" class="' + (i === ci ? 'on' : '') + '" aria-pressed="' + (i === ci) + '">' + esc(c.nome) + '</button>';
-    }).join('') + '</div>' : '');
+    }).join('') + '</div>' + (s.itens.length ? '<p class="sub compara">' + (dois ? 'Ao lado: <b>' + esc(s.canais[li].nome) + '</b> ' : '') + '<button class="link" data-comparar>' + (dois ? 'Trocar' : 'Ver dois preços lado a lado') + '</button></p>' : '') : '');
     if (!s.itens.length) html += '<div class="card vazio">Toque em + Novo ' + esc(t.item) + ' para começar.</div>';
     s.itens.forEach(function (it, i) {
       var c = M.custos(s, it), r = M.preco(s, it, cn), dir, sub = '';
@@ -191,7 +216,10 @@
         dir = brl(r.preco) + '<small>sobra ' + brl(r.lucro) + '</small>';
         sub = 'custo ' + brl(r.custoVenda) + (it.porVenda > 1 ? ', ' + nfmt(it.porVenda) + ' unidades' : '') + (r.precoHora != null ? ', ' + brl(r.precoHora) + ' por hora' : '');
       }
-      html += '<div class="card toque" data-item="' + i + '"><div class="linha-preco"><div><b>' + esc(it.nome) + '</b><span>' + esc(sub) + '</span></div><div class="preco">' + dir + '</div></div>' +
+      var par = dois && !semCusto(it, c);
+      if (par) sub = 'custo ' + brl(r.custoVenda) + (it.porVenda > 1 ? ', ' + nfmt(it.porVenda) + ' unidades' : '');
+      html += '<div class="card toque" data-item="' + i + '"><div class="linha-preco"><div><b>' + esc(it.nome) + '</b><span>' + esc(sub) + '</span></div>' + (par ? '' : '<div class="preco">' + dir + '</div>') + '</div>' +
+        (par ? '<div class="dois-precos"><div><span>' + esc(cn.nome) + '</span><div class="preco">' + precoCurto(s, it, cn) + '</div></div><div><span>' + esc(s.canais[li].nome) + '</span><div class="preco ao-lado">' + precoCurto(s, it, s.canais[li]) + '</div></div></div>' : '') +
         (semCusto(it, c) ? '' : avisoHoje(s, it)) + '</div>';
     });
     html += '<button class="btn-cheio mais" id="novo-item">+ Novo ' + esc(t.item) + '</button>' + (s.itens.length ? '<p class="sub centro"><button class="link" data-promocao>Vai dar desconto? Veja quanto custa</button></p>' : '');
@@ -205,6 +233,7 @@
     });
     $$('[data-item]').forEach(function (el) { el.onclick = function () { folhaItem(+el.getAttribute('data-item')); }; });
     $('#novo-item').onclick = camadaNovoItem;
+    if ($('[data-comparar]')) $('[data-comparar]').onclick = folhaAoLado;
   }
 
   // "Você cobra R$ X; o certo é R$ Y", no canal em que ela cobra esse preço.
@@ -999,17 +1028,18 @@
     abrirFolha('<div class="folha-topo"><h2>' + (idx >= 0 ? 'Editar canal' : 'Novo canal') + '</h2><button class="btn-mini" data-fechar>Fechar</button></div>' +
       campoTexto('f_nome', 'Nome', c.nome) +
       '<div class="grid2">' + campoTexto('f_com', 'Comissão (%)', pfmt(c.comissao)) + campoTexto('f_pag', 'Pagamento (%)', pfmt(c.pagamento)) + '</div>' +
-      '<div class="grid2">' + campoTexto('f_fixa', 'Taxa fixa por venda (R$)', dfmt(c.taxaFixa)) + campoTexto('f_marg', 'Margem-alvo (%)', pfmt(c.margem)) + '</div>' +
+      '<div class="grid2">' + campoTexto('f_fixa', 'Taxa fixa por venda (R$)', dfmt(c.taxaFixa)) + campoTexto('f_marg', 'Margem que você quer (%)', pfmt(c.margem)) + '</div><p class="sub" id="diz-marg"></p>' +
       (temFaixa ? '<div class="grid2">' + campoTexto('f_min', 'Faixa: preço mínimo', nfmt(c.faixaMin)) + campoTexto('f_max', 'Faixa: preço máximo', nfmt(c.faixaMax)) + '</div>' : '') +
       (temEntrega ? '<label class="check"><input type="checkbox" id="f_ent"' + (c.entrega ? ' checked' : '') + '> Usa a embalagem de entrega</label>' : '') +
-      campoTexto('f_obs', 'Observação', c.obs) +
+      campoTexto('f_obs', 'Observação', MGSemAba(c.obs)) +
       '<label for="f_conf">Taxa conferida em</label><input type="text" id="f_conf" value="' + esc(c.conferido || '') + '">' +
       '<label for="f_fonte">Página oficial da taxa</label><input type="text" id="f_fonte" value="' + esc(c.fonte || '') + '" placeholder="https://...">' +
       (c.fonte ? '<p class="sub" style="margin-top:6px"><a href="' + esc(c.fonte) + '" target="_blank" rel="noopener">Abrir a página oficial</a></p>' : '') +
       '<p class="sub" style="margin-top:6px">Mudou a comissão, o pagamento ou a taxa fixa? A data passa a ser a de hoje.</p>' +
       '<div class="folha-acoes">' + (idx >= 0 ? '<button class="btn-perigo" id="excluir">Excluir</button>' : '') + '<button class="btn-cheio" id="salvar">Salvar</button></div>', idx >= 0 ? 'canal' : 'canal_novo');
     var folha = $('#folha');
-    folha.oninput = null; folha.onchange = null;
+    function dizMargem() { var m = num($('#f_marg').value); $('#diz-marg').textContent = m > 0 && m < 100 ? 'De cada R$ 100 vendidos, sobram ' + brl(m).replace(',00', '') + ' depois do custo, da sua hora e das taxas.' : ''; }
+    dizMargem(); folha.oninput = dizMargem; folha.onchange = null;
     folha.onclick = function (e) {
       if (e.target.closest('[data-fechar]') || e.target === folha) return fecharFolha();
       if (e.target.id === 'excluir') {
@@ -1144,6 +1174,7 @@
     var pago = a.pago_ate && new Date(a.pago_ate + 'T23:59:59') >= new Date();
     return !pago && !!a.teste_fim && new Date(a.teste_fim) <= new Date();
   }
+  function semPrazo(a) { return !!a && String(a.pago_ate || '') >= '2099'; }      // acesso dado pela casa: não vence e não tem assinatura
   function dia(d) { return new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); }
   function hora(d) { return new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
   function fraseTeste(fim) {
@@ -1161,7 +1192,8 @@
     var a = estado.situacao;
     if (!a) return '';
     if (travado()) return fraseTrava();
-    if (a.pago_ate && new Date(a.pago_ate + 'T23:59:59') >= new Date()) return 'Acesso pago até ' + dia(a.pago_ate + 'T12:00:00') + '.';
+    if (semPrazo(a)) return 'Acesso liberado, sem prazo e sem cobrança.';
+    if (a.pago_ate && new Date(a.pago_ate + 'T23:59:59') >= new Date()) return 'Acesso pago até ' + dia(a.pago_ate + 'T12:00:00') + '/' + a.pago_ate.slice(0, 4) + '.';
     return a.teste_fim ? fraseTeste(a.teste_fim) : '';
   }
   function pintarFaixa() {
@@ -1359,7 +1391,7 @@
     if (!conta || !e.target.closest('[data-apagar-conta]')) return;
     var a = estado.situacao || {}, email = conta.email;
     abrirFolha(topoFolha('Apagar a minha conta') + '<p>Apaga agora o seu login, os seus números, os seus clientes e os seus pedidos, em todos os negócios. <b>Não dá para desfazer.</b></p><p class="sub" style="margin-top:8px">Usa o app em outros aparelhos? Antes, toque em Sair deste aparelho em cada um. Apagar aqui não tira a cópia que ficou neles.</p>' +
-      (a.pago_ate ? '<div class="aviso">Você tem uma assinatura. Cancele a cobrança na Kiwify antes: apagar a conta aqui não cancela o pagamento.</div>' : '') +
+      (a.pago_ate && !semPrazo(a) ? '<div class="aviso">Você tem uma assinatura. Cancele a cobrança na Kiwify antes: apagar a conta aqui não cancela o pagamento.</div>' : '') +
       '<label for="ac_email">Para confirmar, digite o seu e-mail <small>' + esc(email) + '</small></label><input type="email" id="ac_email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
       '<div class="folha-acoes"><button class="btn-perigo" id="ac_vai">Apagar tudo</button><button class="btn-cheio" data-fechar>Não apagar</button></div>', 'apagar_conta');
     $('#folha').onclick = function (ev) { if (ev.target.closest('[data-fechar]') || ev.target === this) fecharFolha(); };
